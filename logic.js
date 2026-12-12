@@ -6,6 +6,7 @@ export const ops = [
   'AND', 'OR', 'XOR', 'NAND', 'NOR', 'XNOR', 'NOT', 'BUF',
   'MUX', 'MAJ', 'IMPLIES', 'NIMPLIES', 'SET_RESET', 'TOGGLE',
   'DELAY', 'RISING', 'FALLING', 'PULSE', 'LATCH', 'SAMPLE', 'CONSENSUS', 'JK',
+  'PARITY3', 'AOI21', 'OAI21', 'D_ENABLE_CLEAR', 'T_CLEAR',
 ];
 
 const pick = (rng, n) => Math.min(n - 1, Math.floor(Math.max(0, Number(rng()) || 0) * n));
@@ -35,14 +36,15 @@ export function makeCircuit(rng = Math.random) {
   return seed;
 }
 
-const registered = new Set(['SET_RESET', 'TOGGLE', 'DELAY', 'LATCH', 'SAMPLE', 'CONSENSUS', 'JK']);
+const registered = new Set(['SET_RESET', 'TOGGLE', 'DELAY', 'LATCH', 'SAMPLE', 'CONSENSUS', 'JK', 'D_ENABLE_CLEAR', 'T_CLEAR']);
 const edgeDetectors = new Set(['RISING', 'FALLING', 'PULSE']);
 const unary = new Set(['NOT', 'BUF', 'TOGGLE', 'DELAY', ...edgeDetectors]);
-const thirdPin = (g) => g.c ?? (g.op === 'MAJ' ? 8 : g.b);
+const ternary = new Set(['MUX', 'MAJ', 'PARITY3', 'AOI21', 'OAI21', 'D_ENABLE_CLEAR']);
+export const thirdPin = (g) => g.c ?? (g.op === 'MAJ' ? 8 : g.b);
 export const usesMemory = op => registered.has(op) || edgeDetectors.has(op);
 export const pinRefs = (g) => {
   if (unary.has(g.op)) return [g.a];
-  if (g.op === 'MUX' || g.op === 'MAJ') return [g.a, g.b, thirdPin(g)];
+  if (ternary.has(g.op)) return [g.a, g.b, thirdPin(g)];
   return [g.a, g.b];
 };
 
@@ -54,6 +56,7 @@ export function tickCircuit(gates, booleanSensors, memoryArray = []) {
   const nextMemory = [];
   gates.forEach((g, i) => {
     const a = val(signals, g.a), b = val(signals, g.b);
+    const c = val(signals, thirdPin(g));
     const old = Boolean(memoryArray[i]);
     let out, next = a;
     switch (g.op) {
@@ -65,8 +68,13 @@ export function tickCircuit(gates, booleanSensors, memoryArray = []) {
       case 'XNOR': out = a === b; break;
       case 'NOT': out = !a; break;
       case 'BUF': out = a; break;
-      case 'MUX': out = a ? b : val(signals, thirdPin(g)); break;
-      case 'MAJ': out = (Number(a) + Number(b) + Number(val(signals, thirdPin(g))) >= 2); break;
+      case 'MUX': out = a ? b : c; break;
+      case 'MAJ': out = (Number(a) + Number(b) + Number(c) >= 2); break;
+      case 'PARITY3': out = (a !== b) !== c; break;
+      case 'AOI21': out = !((a && b) || c); break;
+      case 'OAI21': out = !((a || b) && c); break;
+      case 'D_ENABLE_CLEAR': next = !c && (b ? a : old); break;
+      case 'T_CLEAR': next = !b && (old !== a); break;
       case 'IMPLIES': out = !a || b; break;
       case 'NIMPLIES': out = a && !b; break;
       case 'CONSENSUS': next = a === b ? a : old; break;
@@ -154,6 +162,11 @@ export function verilog(gates) {
       case 'NOT': rhs=`~${a}`; break; case 'BUF': rhs=a; break;
       case 'MUX': rhs=`(${a} ? ${b} : ${c})`; break;
       case 'MAJ': rhs=`((${a}&${b})|(${a}&${c})|(${b}&${c}))`; break;
+      case 'PARITY3': rhs=`(${a} ^ ${b} ^ ${c})`; break;
+      case 'AOI21': rhs=`~((${a} & ${b}) | ${c})`; break;
+      case 'OAI21': rhs=`~((${a} | ${b}) & ${c})`; break;
+      case 'D_ENABLE_CLEAR': rhs=`(~${c} & (${b} ? ${a} : ${q}))`; break;
+      case 'T_CLEAR': rhs=`(~${b} & (${q} ^ ${a}))`; break;
       case 'IMPLIES': rhs=`(~${a} | ${b})`; break; case 'NIMPLIES': rhs=`(${a} & ~${b})`; break;
       case 'CONSENSUS': rhs=`((${a} & ${b}) | (${q} & (${a} | ${b})))`; break;
       case 'JK': rhs=`(${q} ? ~${b} : ${a})`; break;

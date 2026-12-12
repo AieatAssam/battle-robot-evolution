@@ -1,9 +1,10 @@
+import {part} from './components.js'
 import {checkCopper} from './copper.js'
 import {tickCircuit} from './logic.js'
 
 // Read package pins, independently of the simulated gate compiler. Exercises
 // settled input levels only, not the analogue transient while contacts bounce.
-export function checkPins(gates,parts){
+export function checkPins(gates,parts,filter){
  const nands=[],ffs=[],inverters=new Map(),nets=new Map([['VCC',true],['GND',false]])
  const read=n=>{
   if(!nets.has(n))throw Error('Undefined signal '+n)
@@ -32,7 +33,7 @@ export function checkPins(gates,parts){
   const rc='RC_'+target
   const has=(value,a,b)=>parts.some(p=>p.value===value&&p.pins[0]===a&&p.pins[1]===b)
   if(!has('10k',raw,i===9?'VCC':'GND')||!has('47k',raw,rc)||
-    !has(i===9?'1uF':'220nF',rc,'GND')||inverters.get(inverters.get(rc))!==target)
+    !has(i===9?'1uF':i===8?'220nF':part('filter',filter).name,rc,'GND')||inverters.get(inverters.get(rc))!==target)
    throw Error('Input conditioning failed on '+raw)
  }
  const led=['LED0','LED1'].map((net,i)=>{
@@ -51,14 +52,14 @@ export function checkPins(gates,parts){
   ffs.forEach(([,q],i)=>nets.set(q,next[i]))
  }
 }
-export function preflight(gates,layout,routing){
+export function preflight(gates,layout,routing,filter){
  const parts=layout.components
  const checks=[]
  function check(name,run){
   try{run();checks.push({name,ok:true})}
   catch(e){checks.push({name,ok:false,detail:e.message})}
  }
- check('256 logic vectors · 10 filtered inputs',()=>checkPins(gates,parts))
+ check('256 logic vectors · 10 filtered inputs',()=>checkPins(gates,parts,filter))
  check('Supply pins and local bypassing',()=>{
   const caps=new Set(parts.filter(p=>p.value==='100nF'&&p.pins.join()==='VCC,GND'))
   for(const u of parts.filter(p=>p.ref.startsWith('U'))){

@@ -42,6 +42,7 @@ test('combinational primitives implement their truth tables', () => {
     AND: '00000011', OR: '00111111', XOR: '00111100',
     NAND: '11111100', NOR: '11000000', XNOR: '11000011',
     NOT: '11110000', BUF: '00001111', MUX: '01010011',
+    PARITY3: '01101001', AOI21: '10101000', OAI21: '11101010',
     MAJ: '00010111', IMPLIES: '11110011', NIMPLIES: '00001100',
   };
   for (const [op, expected] of Object.entries(truthTables)) {
@@ -118,4 +119,12 @@ test('consensus holds on disagreement and JK toggles on simultaneous inputs', ()
   const trace = [[1,1],[1,0],[0,1],[1,1],[1,1],[0,0],[0,0]].map(row =>
     tickCircuit(gates, row, memory).slice(9).map(Number).join(''));
   assert.deepEqual(trace, ['00','11','11','10','11','10','00']);
+});
+
+test('synchronous clear overrides capture and toggle at the sampling edge', () => {
+  const gates = [{ op: 'D_ENABLE_CLEAR', a: 0, b: 1, c: 2 }, { op: 'T_CLEAR', a: 0, b: 2 }];
+  const memory = [];
+  const trace = [[1,1,0],[0,0,0],[1,1,1],[0,0,0]].map(row =>
+    tickCircuit(gates, row, memory).slice(9));
+  assert.deepEqual(trace, [[false,false],[true,true],[true,true],[false,false]]);
 });

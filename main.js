@@ -1,3 +1,5 @@
+import {analyzeBench} from './bench-analysis.js'
+import {options,part} from './components.js'
 import {drawHabitat} from './habitat.js'
 import {renderAncestry} from './ancestry.js'
 import {beaconMode} from './senses.js'
@@ -9,6 +11,19 @@ import {draw,drawPortrait} from './arena.js'
 import {label,valid,upgrade} from './evolution.js'
 import {inputs,pinRefs,bench,verilog,tickCircuit} from './logic.js'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
+for(const [key,items] of Object.entries(options)){
+ const label=document.createElement('label')
+ label.textContent={gear:'Transmission',wheels:'Running gear',filter:'Sensor capacitor'}[key]
+ const field=document.createElement('select')
+ field.name=key
+ field.add(new Option('Vary by founder',''))
+ items.forEach(({name},i)=>field.add(new Option(name,String((i+1)/2))))
+ label.append(field)
+ $('sockets').append(label)
+}
+function equipment(b){
+ return [part('gear',b.gear).name,part('wheels',b.wheels).name,part('filter',b.filter).name].join(' · ')
+}
 let layoutJob,worker,state,best,frames=[],paused=false,busy=false,index=0,last=0,chosen=14,until=0
 let lastSelected,displayed=[],tour,robots,selectedEvent,started=0,roamTime=0,lastPaint=0,requestTime=0,priorPause=false
 const lanes=Math.max(1,Math.min(matchMedia('(pointer:coarse)').matches?2:6,(navigator.hardwareConcurrency||2)-1))
@@ -101,7 +116,16 @@ function begin(load,initial={randomWiring:1},seed){
   if(!data.conflict){
   state=data.state
   const size=state.pools.length*8
-  const modes=state.pools.flat().map(beaconMode)
+  const population=state.pools.flat()
+  const modes=population.map(beaconMode)
+  $('inventory').replaceChildren(...Object.entries(options).flatMap(([key,choices])=>choices.map(choice=>{
+   const count=population.filter(b=>part(key,b[key])===choice).length
+   const row=document.createElement('div')
+   const bar=document.createElement('progress')
+   bar.max=size;bar.value=count;bar.setAttribute('aria-label',choice.name)
+   row.append(choice.name,bar,String(count))
+   return row
+  })))
   $('sensors').textContent=['optical','magnetic',null].map(mode=>modes.filter(m=>m===mode).length+' '+(mode??'standard')).join(' · ')
   $('compute').textContent=data.lanes+' simulation worker'+(data.lanes===1?'':'s')
   if(!selectedEvent){
@@ -170,7 +194,7 @@ function begin(load,initial={randomWiring:1},seed){
    $('seek').max=frames.length-1
    $('match').textContent='R'+best.round+' · '+(selectedEvent.location?.contact?'Path crossing':'Closest approach')
    $('vault').textContent=best.w===null?'Both shut down. Two new founders enter the population.':'Round '+best.round+' · '+(best.donor?'Robot '+best.donor.from+' donated '+best.donor.part+' (+'+best.donor.gain+')'+'. ':'No new donation. ')+(best.graft?'Child '+best.child+' inherited '+best.graft.part+' (replay +'+best.graft.delta+')'+' from '+best.graft.from+'.':'Child '+best.child+' used mutation alone.')
-   $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><div id="hull'+j+'" class="hull"></div><div class="hull" id="supply'+j+'"></div><small>Armour '+b.armour.toFixed(2)+' · Thermal insulation '+b.insulation.toFixed(2)+'<br>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small><div class="pickup" id="pickup'+j+'"></div></article>').join('')
+   $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><div id="hull'+j+'" class="hull"></div><div class="hull" id="supply'+j+'"></div><small>'+equipment(b)+'<br>Armour '+b.armour.toFixed(2)+' · Thermal insulation '+b.insulation.toFixed(2)+'<br>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small><div class="pickup" id="pickup'+j+'"></div></article>').join('')
    best.bots.forEach((b,i)=>$('bot').options[i].text=label(b))
    showBodies(best)
    gates();paint()
@@ -191,7 +215,13 @@ function gates(){
  clearLayout()
  if(!best)return
  const report=probe(selected().gates)
- const circuit=board(selected().gates)
+ const circuit=board(selected().gates,selected().filter)
+ const info=analyzeBench(circuit)
+ const timing=info.filters.IN0
+ $('equipment').textContent=equipment(selected())
+ $('timing').textContent=info.depth+' NAND stages · ~'+info.logicDelayNs+' ns · peak data fan-out '+info.fanOut+
+  (info.fanOutNet?' on '+info.fanOutNet:'')+'\nSensor rise '+timing.chargeMs+' ms · release '+timing.dischargeMs+' ms'
+ $('assumptions').textContent=info.assumptions
  const {nands,ffs}=circuit.network
  $('parts').textContent=nands.length+' NAND gates · '+ffs.length+' flip-flops · '+circuit.parts.filter(p=>p.ref.startsWith('U')).length+' DIP chips'
  const sensor=beaconMode(selected())
@@ -212,7 +242,9 @@ function paint(){
  pair.forEach((p,j)=>{
   $('pickup'+j).textContent=(p.charging?'Charging':'Collected')+' +'+p.received.toFixed(2)
   $('pct'+j).textContent=Math.round(p.energy*100)+'%';$('bar'+j).value=p.energy;$('hull'+j).textContent='Hull '+Math.round(100*p.integrity)+'%'+ ' · '+p.temperature.toFixed(1)+' °C';$('supply'+j).textContent=p.voltage.toFixed(2)+' V · '+p.current.toFixed(2)+' A'})
- const signals=pair[$('bot').selectedIndex].signals
+ const sample=pair[$('bot').selectedIndex]
+ const signals=sample.signals
+ $('conditioned').textContent='Raw       '+sample.raw.map(Number).join(' ')+'\nFiltered  '+signals.slice(0,8).map(Number).join(' ')
  const pins=inputs.slice()
  if(beaconMode(selected()))pins.splice(2,3,'padNear','padLeft','padRight')
  const g=selected().gates[chosen],name=n=>pins[n]??'G'+(n-8)
@@ -290,8 +322,8 @@ function showArchive(){
 }
 $('archive').ontoggle=()=>{if(state)showArchive()}
 
-$('pcb').onclick=()=>best&&download(label(selected())+'.net',netlist(board(selected().gates)))
-$('bom').onclick=()=>best&&download(label(selected())+'-bom.csv',bom(board(selected().gates)))
+$('pcb').onclick=()=>best&&download(label(selected())+'.net',netlist(board(selected().gates,selected().filter)))
+$('bom').onclick=()=>best&&download(label(selected())+'-bom.csv',bom(board(selected().gates,selected().filter)))
 $('vectors').onclick=()=>best&&download(label(selected())+'-test.csv',vectors(selected().gates,tickCircuit))
 
 $('layout').onclick=()=>{
@@ -321,7 +353,7 @@ $('layout').onclick=()=>{
   $('getBoard').onclick=()=>download(name+'.kicad_pcb',data.text)
   finish(name+' · '+data.summary+'. Refill zones and run DRC before use.')
  }
- job.postMessage(selected().gates)
+ job.postMessage({gates:selected().gates,filter:selected().filter})
 }
 
 function showBodies({bots,w,offspring,graft}){
@@ -345,7 +377,7 @@ function showBodies({bots,w,offspring,graft}){
   $('changes').textContent='Both robots shut down. Two new founders take their places.'
   return
  }
- const changed=['length','width','bevel','armour','grip','capacity'].filter(k=>offspring[k]!==bots[w][k])
- $('changes').textContent=(changed.length?'Changed exterior traits include '+changed.join(', ')+'.':'The offspring kept the survivor’s exterior.')+
+ const changed=['length','width','bevel','armour','grip','capacity','wheels','gear','filter','beacon'].filter(k=>offspring[k]!==bots[w][k])
+ $('changes').textContent=(changed.length?'Changed traits include '+changed.join(', ')+'.':'The offspring kept the survivor’s visible equipment.')+
   (graft?' Inherited '+graft.part+' from #'+graft.from+'.':'')+' All bodies shown at the same scale.'
 }

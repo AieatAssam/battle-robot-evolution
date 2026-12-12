@@ -42,3 +42,12 @@ dialog{max-height:92dvh;overflow:auto;padding:16px}#match{letter-spacing:0}
 @media(max-width:400px){#paceLabel{font-size:0}#pace{font-size:13px}}
 
 #sensors{font:12px/1.45 monospace;color:#b8c5ca}
+#equipment,#conditioned,#timing{font:12px/1.65 ui-monospace,monospace;white-space:pre-line;color:#b9c6cd}
+#conditioned{white-space:pre;color:#89dfd4;background:#101719;padding:10px;border-radius:6px}
+#probe button{min-width:0;overflow-wrap:anywhere}
+#sockets{border-block:1px solid #354046}
+@media(max-width:400px){#conditioned{font-size:11px;padding:6px}}
+
+#inventory div{display:grid;grid-template-columns:100px 1fr 2ch;align-items:center;gap:10px;font:12px monospace;padding:4px 0}
+#inventory div:nth-child(3n+1){border-top:1px solid #354046;margin-top:10px;padding-top:10px}
+#inventory progress{width:100%;min-width:0;margin:0;accent-color:#89dfd4}

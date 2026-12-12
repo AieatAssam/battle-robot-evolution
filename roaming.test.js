@@ -30,7 +30,7 @@ test('roaming preserves genomes, reproduces trajectories and pairs within each r
 
 test('contact begins where continuous paths first meet the encounter radius',()=>{
   const robots = pools(4)
-  // Independently driven straight tracks meet during the second step.
+  // Independently driven straight tracks accelerate from rest before meeting.
   robots[0] = robots[0].slice(0,2)
   for (const [i,b] of robots[0].entries()) {
     b.home = {x:(180+i*40)/1400,y:.25,angle:i*Math.PI}
@@ -38,7 +38,7 @@ test('contact begins where continuous paths first meet the encounter radius',()=
   }
   const [encounter] = planRoam(robots,7).encounters[0]
   assert.equal(encounter.contact,true)
-  assert.ok(encounter.firstContact>1 && encounter.firstContact<2)
+  assert.ok(encounter.firstContact>20 && encounter.firstContact<21)
   assert.ok(encounter.distance<1e-8)
   assert.ok(encounter.tick>encounter.firstContact)
   robots[0][1].home.y=.39

@@ -1,3 +1,5 @@
+import { thirdPin } from './logic.js';
+
 // Lower a logic bench to two-input NANDs and flip-flops with a shared
 // rising edge. Flip-flop outputs start false and hold through evaluation.
 export function lower(gates) {
@@ -34,6 +36,7 @@ export function lower(gates) {
   for (const gate of gates) {
     const a = ref(gate.a);
     const b = () => ref(gate.b);
+    const c = () => ref(thirdPin(gate));
     let d, q, out;
     const old = () => (q ??= net());
     switch (gate.op) {
@@ -45,8 +48,13 @@ export function lower(gates) {
       case 'XNOR': out = not(xor(a, b())); break;
       case 'NOT': out = not(a); break;
       case 'BUF': out = a; break;
-      case 'MUX': out = mux(a, b(), ref(gate.c ?? gate.b)); break;
-      case 'MAJ': out = majority(a, b(), ref(gate.c ?? 8)); break;
+      case 'MUX': out = mux(a, b(), c()); break;
+      case 'MAJ': out = majority(a, b(), c()); break;
+      case 'PARITY3': out = xor(xor(a, b()), c()); break;
+      case 'AOI21': out = and(nand(a, b()), not(c())); break;
+      case 'OAI21': out = nand(or(a, b()), c()); break;
+      case 'D_ENABLE_CLEAR': d = and(not(c()), mux(b(), a, old())); break;
+      case 'T_CLEAR': d = and(not(b()), xor(old(), a)); break;
       case 'IMPLIES': out = nand(a, not(b())); break;
       case 'NIMPLIES': out = and(a, not(b())); break;
       case 'CONSENSUS': d = majority(a, b(), old()); break;

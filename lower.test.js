@@ -33,7 +33,10 @@ test('all lowered operations agree with the logic bench across input transitions
     const row = ((i >> 3) + i) & 7;
     return [Boolean(row & 4), Boolean(row & 2), Boolean(row & 1)];
   });
-  for (const op of ops) compareCycles([{ op, a: 0, b: 1, c: 2 }], frames);
+  for (const op of ops) {
+    compareCycles([{ op, a: 0, b: 1, c: 2 }], frames);
+    compareCycles([{ op, a: 0, b: 1 }], frames);
+  }
 });
 
 test('lowered circuits agree on every signal across mixed randomized cycles', () => {

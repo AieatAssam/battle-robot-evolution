@@ -1,5 +1,6 @@
+import {defaults} from './components.js'
 import {inputs,pinRefs} from './logic.js'
-export const traits=['mass','power','capacity','grip','armour','insulation','length','width','bevel','beacon']
+export const traits=['mass','power','capacity','grip','armour','insulation','length','width','bevel','beacon',...Object.keys(defaults)]
 export const parts=[...traits,'left','right']
 
 // Copy a complete output cone. Fixed slot addresses keep internal wires intact.

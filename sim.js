@@ -1,3 +1,4 @@
+import {part,conditioner} from './components.js'
 import {beaconMode,padSensors} from './senses.js'
 import {chassis,radialLimit} from './chassis.js'
 import {JOULES,driveModel,motorTemp,directionSensors} from './drive.js'
@@ -43,7 +44,7 @@ function createRobot(world, genome, x, y, angle) {
     R.RigidBodyDesc.dynamic()
       .setTranslation(x, y)
       .setRotation(angle)
-      .setLinearDamping(0.8)
+      .setLinearDamping(0.8*part('wheels',genome.wheels).drag)
       .setAngularDamping(2.5)
       .setCcdEnabled(true),
   );
@@ -55,7 +56,7 @@ function createRobot(world, genome, x, y, angle) {
     body,
   );
   return {
-    genome, body, collider, mass, shape, beacon:beaconMode(genome), temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
+    genome, body, collider, mass, shape, gear:part('wheels',genome.wheels),filter:conditioner(genome.filter,STEP), beacon:beaconMode(genome), temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
     live: [...cone(genome.gates,14,cone(genome.gates,15))], memory: [], signals: [], wear: 0, switches: 0, control: 0,
     received: 0, charging: false,
   };
@@ -80,11 +81,13 @@ function update(robot, dx, dy, distance, step, contact, reserve) {
 
   const pad=robot.beacon&&padSensors(robot.beacon,-x*cos-y*sin,x*sin-y*cos,reserve/PAD_RESERVE)
   const previous = robot.signals;
-  const signals = robot.evaluate([
+  const raw = [
     ...direction,
     pad?.near ?? (!robot.maskRival && distance < 4.25), pad?.left ?? edge(robot.shape.halfWidth+.06), pad?.right ?? edge(-robot.shape.halfWidth-.06), energy(robot) < 0.25,
     !robot.maskRival && contact, robot.charging, true,
-  ], memory);
+  ]
+  robot.raw=raw
+  const signals=robot.evaluate(robot.filter(raw.slice()),memory);
   if (step > 0) {
     for (const slot of robot.live) {
       const i = inputs.length + slot;
@@ -104,8 +107,8 @@ function update(robot, dx, dy, distance, step, contact, reserve) {
     signals.slice(-2).map(x=>x?1:-1),robot.temperature)
   robot.voltage=supply.bus
   robot.current=supply.current
-  const gripImpulse = genome.grip * robot.mass * GRAVITY * STEP / 2;
-  const lateral = -slide * robot.mass * 0.25;
+  const gripImpulse = genome.grip * robot.gear.traction * robot.mass * GRAVITY * STEP / 2;
+  const lateral = -slide * robot.mass * 0.25 * robot.gear.lateral;
   const wheels = offsets.map((offset,wheel)=>{
     const forward=supply.forces[wheel]*STEP*efficiency
     const traction=Math.min(1,gripImpulse/(Math.hypot(forward,lateral)||1))
@@ -149,7 +152,7 @@ function snapshot(robots, reserve) {
     angle: robot.body.rotation(),
     energy: energy(robot), integrity:Math.max(0,1-robot.wear), voltage:robot.voltage, current:robot.current, temperature:robot.temperature,
     reserve: reserve / PAD_RESERVE, charging: robot.charging,
-    signals: robot.signals.slice(), received:robot.received,
+    raw:robot.raw.slice(0,8), signals: robot.signals.slice(), received:robot.received,
   }));
 }
 

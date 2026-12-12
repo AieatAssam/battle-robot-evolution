@@ -1,9 +1,10 @@
+import {part} from './components.js'
 // Educational indicator board. Pin numbers are 1-based, top view of TI N packages.
 import {lower} from './lower.js'
 const dip='Package_DIP:DIP-14_W7.62mm'
 const axial='Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P10.16mm_Horizontal'
 const header='Connector_PinHeader_2.54mm:PinHeader_1x12_P2.54mm_Vertical'
-export function board(gates){
+export function board(gates,filter){
  const network=lower(gates)
  const {nands,ffs,signals}=network
  const parts=[],nets=new Map(),counts={}
@@ -50,7 +51,7 @@ export function board(gates){
    pins[last[1]-1]=n
    component('R','10k',axial,['RAW_'+n,n==='RESET_N'?'VCC':'GND'])
    component('R','47k',axial,['RAW_'+n,'RC_'+n])
-   component('C',n==='RESET_N'?'1uF':'220nF',cap,['RC_'+n,'GND'])
+   component('C',n==='RESET_N'?'1uF':n==='TICK'?'220nF':part('filter',filter).name,cap,['RC_'+n,'GND'])
   }
   chip('SN74HC14N',pins)
  }

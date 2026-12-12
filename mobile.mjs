@@ -11,6 +11,7 @@ try{
  const tap=s=>page.locator(s).tap()
  await page.waitForSelector('#ancestry button[data-conflict]')
  await tap('#pause')
+ assert.equal(await page.locator('#inventory div').count(),9)
  await page.screenshot({path:'/private/tmp/woodland.png',scale:'css'})
  await tap('#ancestry button[data-conflict]:first-of-type')
  await page.waitForSelector('#probe button')
@@ -22,6 +23,8 @@ try{
  await tap('#archive summary')
  await tap('#probe button:first-child')
  await page.selectOption('#bot',{index:1})
+ assert.match(await page.locator('#timing').textContent(),/NAND stages.*fan-out/)
+ assert.match(await page.locator('#conditioned').textContent(),/Raw.*\nFiltered/)
  for(const [width,height] of [[320,568],[390,844],[844,390],[768,1024]]){
   await page.setViewportSize({width,height})
   assert.equal(await page.evaluate(()=>document.body.scrollWidth),width)

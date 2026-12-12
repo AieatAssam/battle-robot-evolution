@@ -1,3 +1,4 @@
+import {defaults,part} from './components.js'
 import {planRoam} from './roaming.js'
 import {remember,selectSibling,fixedPolicy,packageCount} from './league.js'
 import {debut,sampleArchive,validEvidence} from './evidence.js'
@@ -12,17 +13,26 @@ export function random(s){
 }
 function founder(s,rng,family,initial={}){
    const b={id:s.next++,family,wins:0,score:0,gates:s.randomWiring?randomCircuit(rng):makeCircuit(rng)}
-   for(const k of traits)b[k]=initial[k]??(k==='beacon'?(s.randomWiring?(1+Math.floor(rng()*3))*.5:.5):['length','width','bevel'].includes(k)&&!s.randomWiring?1:.5+rng())
+   for(const k of traits){
+    if(initial[k]!=null)b[k]=initial[k]
+    else if(k==='beacon'||k in defaults)b[k]=s.randomWiring?(1+Math.floor(rng()*3))*.5:defaults[k]??.5
+    else b[k]=!s.randomWiring&&['length','width','bevel'].includes(k)?1:.5+rng()
+   }
    if(!s.randomWiring)for(let n=0;n<family%4;n++)mutateCircuit(b.gates,rng)
    return b
 }
 export function upgrade(s){
  if(s?.version===2&&Array.isArray(s.pools)){
-  for(const pool of s.pools)if(Array.isArray(pool))for(const b of pool){
-   if(b&&typeof b==='object'){
-    b.beacon??=.5
-    for(const k of ['armour','insulation','length','width','bevel'])if(b[k]===undefined)b[k]=1
-   }
+  const migrate=b=>{
+   if(!b||typeof b!=='object')return
+   b.beacon??=.5
+   for(const [key,value] of Object.entries(defaults))b[key]??=value
+   for(const k of ['armour','insulation','length','width','bevel'])if(b[k]===undefined)b[k]=1
+  }
+  for(const pool of s.pools)if(Array.isArray(pool))pool.forEach(migrate)
+  if(Array.isArray(s.events))for(const e of s.events){
+   if(Array.isArray(e?.detail?.bots))e.detail.bots.forEach(migrate)
+   migrate(e?.detail?.offspring)
   }
  }
  return s
@@ -43,10 +53,11 @@ export function start(seed,initial={}){
 export function valid(s){
  const uint=n=>Number.isSafeInteger(n)&&n>=0&&n<=4294967295
  const gate=(g,i)=>ops.includes(g.op)&&[g.a,g.b].every(n=>uint(n)&&n<9+i)&&(g.c===undefined||uint(g.c)&&g.c<9+i)
+ const trait=(k,v)=>Number.isFinite(v)&&v>=.5&&v<=1.5&&(!(k in defaults)||Number.isInteger(2*v))
  const patch=v=>uint(v.from)&&parts.includes(v.part)&&(traits.includes(v.part)?
-  Number.isFinite(v.value)&&v.value>=.5&&v.value<=1.5:
+  trait(v.part,v.value):
   Array.isArray(v.value)&&v.value.length>0&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))&&new Set(v.value.map(([i])=>i)).size===v.value.length)
- const robot=b=>uint(b.id)&&uint(b.family)&&b.family<8&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)
+ const robot=b=>uint(b.id)&&uint(b.family)&&b.family<8&&traits.every(k=>trait(k,b[k]))&&b.gates.length===16&&b.gates.every(gate)
  const event=e=>{
   const d=e.detail
   return typeof e.id==='string'&&uint(e.island)&&uint(e.round)&&e.parents.length===2&&e.parents.every(uint)&&
@@ -58,7 +69,8 @@ export function valid(s){
 }
 export function metrics(b,t){
  const live=cone(b.gates,14,cone(b.gates,15))
- const cost=Math.round(20*b.mass+30*b.power+25*b.capacity+15*b.grip+12*b.armour+6*b.insulation+live.size+packageCount(b.gates))
+ const equipment=Object.keys(defaults).reduce((n,k)=>n+part(k,b[k]).cost,0)
+ const cost=Math.round(equipment+20*b.mass+30*b.power+25*b.capacity+15*b.grip+12*b.armour+6*b.insulation+live.size+packageCount(b.gates))
  const thrift=1/(1+t.used/6)
  const logic=probe(b.gates).score
  return {cost,logic,merit:Math.round(40*t.control+20*thrift+20*logic+20*(1-t.damage)-cost/7)}
@@ -142,7 +154,7 @@ export function solveIsland({s,current,island,p,encounters}){
 
    // Mutation rate is independent of display scores.
    const k=pick(traits)
-   child[k]=k==='beacon'?pick([.5,1,1.5].filter(n=>n!==child[k])):Math.max(.5,Math.min(1.5,child[k]+(rng()-.5)*.34))
+   child[k]=k==='beacon'||k in defaults?pick([.5,1,1.5].filter(n=>n!==child[k])):Math.max(.5,Math.min(1.5,child[k]+(rng()-.5)*.34))
    child.inherited=false
    const mode=(s.round+island+i/2)%4
    const currentRival=pick(current[(island+1)%current.length])

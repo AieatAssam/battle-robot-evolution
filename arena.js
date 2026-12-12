@@ -215,6 +215,22 @@ function drawTreads(g, position, track, width, length) {
   }
 }
 
+function drawWheels(g, track, width, length, omni, position) {
+  for(const [i,side] of [-1,1].entries()){
+    const x=side*track-width/2
+    const radius=length*.38
+    rectangle(g,x,-radius,width,2*radius,width*.38,'#11191b','#8b9899')
+    g.save()
+    g.clip()
+    const pitch=omni?7:5
+    for(let y=-radius-pitch+((position[i]%pitch)+pitch)%pitch;y<radius;y+=pitch){
+      if(omni)rectangle(g,x+1,y,width-2,5,2,'#8c9b9e','#263235')
+      else rectangle(g,x+1,y,width-2,2,1,'#495454')
+    }
+    g.restore()
+  }
+}
+
 function drawChassis(g, geometry, trait, index, position, bot) {
   const w = geometry.halfWidth * SCALE
   const l = geometry.halfLength * SCALE
@@ -247,7 +263,8 @@ function drawChassis(g, geometry, trait, index, position, bot) {
   g.stroke()
 
   const beltWidth = 2 * (w - track - rim) + grip
-  drawTreads(g, position, track, Math.max(5, beltWidth), l * .74)
+  if((trait?.wheels??1)===1)drawTreads(g, position, track, Math.max(5,beltWidth), l*.74)
+  else drawWheels(g,track,Math.max(6,beltWidth),l,trait.wheels===.5,position)
 
   g.lineWidth = 1
   plate(g, [[-w * .44, -l * .77], [w * .44, -l * .77], [w * .5, -l * .59], [w * .5, l * .64], [w * .34, l * .77], [-w * .34, l * .77], [-w * .5, l * .64], [-w * .5, -l * .59]], paint, '#788e93')
