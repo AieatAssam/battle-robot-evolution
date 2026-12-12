@@ -1,3 +1,4 @@
+import {openLab} from './browser-fixture.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({channel:'chrome'})
@@ -5,14 +6,13 @@ try{
  const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:360,height:760},deviceScaleFactor:2})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
- await page.context().route('https://relay.test/**',route=>{
-  const path=new URL(route.request().url()).pathname
-  return route.fulfill({path:'dist'+(path==='/'?'/index.html':path)})
- })
- // Fix the population for a reproducible export fixture.
  await page.addInitScript(()=>{crypto.getRandomValues=a=>{a[0]=29;return a}})
- await page.goto('https://relay.test/')
+ await openLab(page)
  const tap=s=>page.locator(s).tap()
+ await page.waitForSelector('#ancestry button[data-conflict]')
+ await tap('#pause')
+ await page.screenshot({path:'/private/tmp/woodland.png',scale:'css'})
+ await tap('#ancestry button[data-conflict]:first-of-type')
  await page.waitForSelector('#probe button')
  await tap('#pause')
  if(await page.locator('#legs span').count()){

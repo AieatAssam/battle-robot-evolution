@@ -111,3 +111,11 @@ test('mutation is in place and preserves valid earlier references', () => {
     assert.ok(g.b >= 0 && g.b < inputs.length + i);
   });
 });
+
+test('consensus holds on disagreement and JK toggles on simultaneous inputs', () => {
+  const gates = ['CONSENSUS', 'JK'].map(op => ({op, a: 0, b: 1}));
+  const memory = [];
+  const trace = [[1,1],[1,0],[0,1],[1,1],[1,1],[0,0],[0,0]].map(row =>
+    tickCircuit(gates, row, memory).slice(9).map(Number).join(''));
+  assert.deepEqual(trace, ['00','11','11','10','11','10','00']);
+});

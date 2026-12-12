@@ -158,3 +158,12 @@ test('empty-pad controls preserve physical contact and remove cues from one side
  assert.ok(bout.frames.every(([,b])=>[0,1,2,6,7].every(i=>!b.signals[i])))
  assert.ok(bout.stats.every(s=>s.damage>0))
 })
+
+test('installed pad pickups consume power and expose signals with rival inputs masked',()=>{
+ const drive={...spin,gates:spin.gates.map(g=>({...g,op:'BUF'}))}
+ const run=beacon=>fight({...drive,beacon},drive,()=>.5,true,false,{maskRival:0})
+ const standard=run(.5),optical=run(1),magnetic=run(1.5)
+ const first=b=>b.frames[0][0]
+ assert.ok(first(optical).energy<first(magnetic).energy&&first(magnetic).energy<first(standard).energy)
+ assert.deepEqual(first(optical).signals.slice(0,5),[false,false,false,true,true])
+})

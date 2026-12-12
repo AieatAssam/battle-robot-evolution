@@ -49,6 +49,8 @@ export function lower(gates) {
       case 'MAJ': out = majority(a, b(), ref(gate.c ?? 8)); break;
       case 'IMPLIES': out = nand(a, not(b())); break;
       case 'NIMPLIES': out = and(a, not(b())); break;
+      case 'CONSENSUS': d = majority(a, b(), old()); break;
+      case 'JK': d = mux(old(), not(b()), a); break;
       case 'SET_RESET': d = or(a, and(old(), not(b()))); break;
       case 'TOGGLE': d = xor(old(), a); break;
       case 'DELAY': d = a; break;

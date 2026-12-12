@@ -1,3 +1,4 @@
+import {beaconMode,padSensors} from './senses.js'
 import {chassis,radialLimit} from './chassis.js'
 import {JOULES,driveModel,motorTemp,directionSensors} from './drive.js'
 import {totalMass,impactLoss} from './damage.js'
@@ -54,7 +55,7 @@ function createRobot(world, genome, x, y, angle) {
     body,
   );
   return {
-    genome, body, collider, mass, shape, temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
+    genome, body, collider, mass, shape, beacon:beaconMode(genome), temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
     live: [...cone(genome.gates,14,cone(genome.gates,15))], memory: [], signals: [], wear: 0, switches: 0, control: 0,
     received: 0, charging: false,
   };
@@ -64,7 +65,7 @@ function energy(robot) {
   return robot.battery / (robot.genome.capacity * 12);
 }
 
-function update(robot, dx, dy, distance, step, contact) {
+function update(robot, dx, dy, distance, step, contact, reserve) {
   const { body, genome, memory } = robot;
   const { x, y } = body.translation();
   const angle = body.rotation();
@@ -77,10 +78,11 @@ function update(robot, dx, dy, distance, step, contact) {
     Math.hypot(x + (robot.shape.halfLength+.38) * cos - offset * sin, y + (robot.shape.halfLength+.38) * sin + offset * cos) >
     ARENA_RADIUS - 0.12;
 
+  const pad=robot.beacon&&padSensors(robot.beacon,-x*cos-y*sin,x*sin-y*cos,reserve/PAD_RESERVE)
   const previous = robot.signals;
   const signals = robot.evaluate([
     ...direction,
-    !robot.maskRival && distance < 4.25, edge(robot.shape.halfWidth+.06), edge(-robot.shape.halfWidth-.06), energy(robot) < 0.25,
+    pad?.near ?? (!robot.maskRival && distance < 4.25), pad?.left ?? edge(robot.shape.halfWidth+.06), pad?.right ?? edge(-robot.shape.halfWidth-.06), energy(robot) < 0.25,
     !robot.maskRival && contact, robot.charging, true,
   ], memory);
   if (step > 0) {
@@ -109,7 +111,7 @@ function update(robot, dx, dy, distance, step, contact) {
     const traction=Math.min(1,gripImpulse/(Math.hypot(forward,lateral)||1))
     return {offset,forward,traction}
   })
-  const requested=STEP*supply.watts/JOULES
+  const requested=STEP*(supply.watts+(pad?.watts??0))/JOULES
   const burned = Math.min(robot.battery, requested);
   robot.battery -= burned;
   robot.used += burned;
@@ -197,8 +199,8 @@ export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=fals
         robots[j].challenged=inside[1-j]
       }
       if (amnesia) first.memory.length = 0;
-      update(first, dx, dy, distance, step, contact);
-      update(second, -dx, -dy, distance, step, contact);
+      update(first, dx, dy, distance, step, contact, reserve);
+      update(second, -dx, -dy, distance, step, contact, reserve);
       if (reserve > 0 || first.charging || second.charging) reserve = charge(robots, reserve);
       if (record && step % 2 === 0) frames.push(snapshot(robots, reserve));
 
@@ -227,6 +229,7 @@ export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=fals
     const stats = robots.map((robot) => ({
       energy: energy(robot),
       damage: Math.min(1, robot.wear),
+      magnetic: robot.beacon==='magnetic',
       challenged: Boolean(robot.challenged),
       activity: robot.switches / Math.max(1, (elapsed - 1) * robot.live.length),
       control: robot.control / elapsed,

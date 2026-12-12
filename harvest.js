@@ -1,14 +1,12 @@
-export const traits=['mass','power','capacity','grip','armour','insulation','length','width','bevel']
+import {inputs,pinRefs} from './logic.js'
+export const traits=['mass','power','capacity','grip','armour','insulation','length','width','bevel','beacon']
 export const parts=[...traits,'left','right']
 
 // Copy a complete output cone. Fixed slot addresses keep internal wires intact.
 export function cone(gates,i,seen=new Set()){
  if(i<0||seen.has(i))return seen
  seen.add(i)
- const {op,a,b,c}=gates[i]
- cone(gates,a-9,seen)
- if(!['NOT','BUF','TOGGLE','DELAY','RISING','FALLING','PULSE'].includes(op))cone(gates,b-9,seen)
- if(['MUX','MAJ'].includes(op)&&c!=null)cone(gates,c-9,seen)
+ for(const ref of pinRefs(gates[i]))cone(gates,ref-inputs.length,seen)
  return seen
 }
 export function extract(bot,part){

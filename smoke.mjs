@@ -1,21 +1,20 @@
+import assert from 'node:assert/strict'
+import {openLab} from './browser-fixture.mjs'
 import {chromium} from 'playwright'
 const browser=await chromium.launch({channel:'chrome'})
 try{
  const page=await browser.newPage({viewport:{width:1280,height:970}})
- await page.context().route('https://relay.test/**',route=>{
- const url=new URL(route.request().url())
- return route.fulfill({path:'dist'+(url.pathname==='/'?'/index.html':url.pathname)})
- })
-
- page.on('pageerror',e=>console.log(e.message))
- await page.goto('https://relay.test/')
- await page.waitForSelector('#probe button',{timeout:30000})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await openLab(page)
+ await page.waitForSelector('[data-conflict]',{timeout:30000})
  await page.click('#pause')
  await page.evaluate(()=>scrollTo(0,0))
  await page.screenshot({path:'/private/tmp/relay-desktop.png'})
  await page.click('#fresh')
  await page.fill('[name=seed]','123')
  await page.fill('[name=power]','1.25')
+ await page.selectOption('[name=groups]','8')
  await page.click('#start')
  await page.waitForFunction(()=>document.querySelector('#fresh').title.endsWith(' 123') && +document.querySelector('#summary b').textContent>0)
  await page.click('#pause')
@@ -26,5 +25,16 @@ try{
  await page.click('#save')
  const path=await (await dl).path()
  await page.setInputFiles('#file',path)
- await page.waitForFunction(()=>document.querySelector('#live').innerText.includes('RUNNING'))
+ await page.waitForFunction(()=>document.querySelector('#fresh').title.endsWith(' 123')&&document.querySelector('#live').innerText.includes('RUNNING')&&document.querySelectorAll('[data-conflict]').length>=32)
+ await page.click('#pause')
+ assert.equal(await page.locator('#branches span').count(),8)
+ const card=page.locator('[data-conflict="1-0-0"]')
+ const names=await card.locator('.ancestry-match').innerText()
+ await card.click()
+ await page.waitForSelector('#probe button')
+ assert.deepEqual((await page.locator('#bot option').allTextContents()).map(t=>Number(t.split('-')[1])),names.match(/\d+/g).map(Number))
+ await page.click('#back')
+ assert.ok(await page.locator('#forestInfo').isVisible())
+ assert.ok(await page.locator('#encounter').isHidden())
+ assert.deepEqual(errors,[])
  }finally{await browser.close()}

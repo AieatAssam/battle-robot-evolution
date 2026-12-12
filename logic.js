@@ -5,7 +5,7 @@ export const inputs = ['left', 'right', 'near', 'edgeL', 'edgeR', 'low', 'contac
 export const ops = [
   'AND', 'OR', 'XOR', 'NAND', 'NOR', 'XNOR', 'NOT', 'BUF',
   'MUX', 'MAJ', 'IMPLIES', 'NIMPLIES', 'SET_RESET', 'TOGGLE',
-  'DELAY', 'RISING', 'FALLING', 'PULSE', 'LATCH', 'SAMPLE',
+  'DELAY', 'RISING', 'FALLING', 'PULSE', 'LATCH', 'SAMPLE', 'CONSENSUS', 'JK',
 ];
 
 const pick = (rng, n) => Math.min(n - 1, Math.floor(Math.max(0, Number(rng()) || 0) * n));
@@ -35,11 +35,12 @@ export function makeCircuit(rng = Math.random) {
   return seed;
 }
 
-const registered = new Set(['SET_RESET', 'TOGGLE', 'DELAY', 'LATCH', 'SAMPLE']);
+const registered = new Set(['SET_RESET', 'TOGGLE', 'DELAY', 'LATCH', 'SAMPLE', 'CONSENSUS', 'JK']);
 const edgeDetectors = new Set(['RISING', 'FALLING', 'PULSE']);
 const unary = new Set(['NOT', 'BUF', 'TOGGLE', 'DELAY', ...edgeDetectors]);
 const thirdPin = (g) => g.c ?? (g.op === 'MAJ' ? 8 : g.b);
-const pinRefs = (g) => {
+export const usesMemory = op => registered.has(op) || edgeDetectors.has(op);
+export const pinRefs = (g) => {
   if (unary.has(g.op)) return [g.a];
   if (g.op === 'MUX' || g.op === 'MAJ') return [g.a, g.b, thirdPin(g)];
   return [g.a, g.b];
@@ -68,6 +69,8 @@ export function tickCircuit(gates, booleanSensors, memoryArray = []) {
       case 'MAJ': out = (Number(a) + Number(b) + Number(val(signals, thirdPin(g))) >= 2); break;
       case 'IMPLIES': out = !a || b; break;
       case 'NIMPLIES': out = a && !b; break;
+      case 'CONSENSUS': next = a === b ? a : old; break;
+      case 'JK': next = old ? !b : a; break;
       case 'SET_RESET': next = a || (old && !b); break;
       case 'TOGGLE': next = old !== a; break;
       case 'DELAY': next = a; break;
@@ -91,11 +94,12 @@ export function mutateCircuit(gates, rng = Math.random) {
   const i = pick(rng, gates.length);
   const g = gates[i];
   const max = inputs.length + i;
-  switch (pick(rng, 4)) {
-    case 0: g.op = ops[pick(rng, ops.length)]; break;
-    case 1: g.a = pick(rng, max); break;
-    case 2: g.b = pick(rng, max); break;
-    default: g.c = pick(rng, max);
+  const edit = pick(rng, pinRefs(g).length + 1);
+  if (edit === 0) {
+    g.op = ops[pick(rng, ops.length)];
+    if (pinRefs(g).length === 3 && g.c == null) g.c = pick(rng, max);
+  } else {
+    g[['a', 'b', 'c'][edit - 1]] = pick(rng, max);
   }
   return gates;
 }
@@ -151,6 +155,8 @@ export function verilog(gates) {
       case 'MUX': rhs=`(${a} ? ${b} : ${c})`; break;
       case 'MAJ': rhs=`((${a}&${b})|(${a}&${c})|(${b}&${c}))`; break;
       case 'IMPLIES': rhs=`(~${a} | ${b})`; break; case 'NIMPLIES': rhs=`(${a} & ~${b})`; break;
+      case 'CONSENSUS': rhs=`((${a} & ${b}) | (${q} & (${a} | ${b})))`; break;
+      case 'JK': rhs=`(${q} ? ~${b} : ${a})`; break;
       case 'SET_RESET': rhs=`(${a} | (${q} & ~${b}))`; break;
       case 'TOGGLE': rhs=`(${q} ^ ${a})`; break; case 'DELAY': rhs=a; break;
       case 'PULSE': rhs=`(${a} ^ ${q})`; break;

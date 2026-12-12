@@ -45,13 +45,15 @@ test('a brood keeps the parent and returns distinct deterministic alternatives',
 test('repeated mutations terminate without adding equivalent motor outputs',()=>{
  const parent=makeCircuit()
  let draws=0
- const brood=diverseBrood(parent,()=>{
+ // Every signal feeding the final gate is high, including the mutated pin.
+ const constant=Array.from({length:16},()=>({op:'BUF',a:8,b:0}))
+ const brood=diverseBrood(constant,()=>{
   draws++
   return .99
  })
  assert.ok(draws<300)
  assert.equal(brood.length,1)
- assert.equal(brood[0],parent)
+ assert.equal(brood[0],constant)
  const repeated=diverseBrood(parent,()=>0)
  assert.equal(repeated.length,2)
  assert.notEqual(behavioralKey(repeated[0]),behavioralKey(repeated[1]))

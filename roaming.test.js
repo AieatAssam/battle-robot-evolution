@@ -1,0 +1,49 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {planRoam} from './roaming.js'
+import {makeCircuit} from './logic.js'
+
+function pools(n) {
+  return Array.from({length:n},(_,g)=>Array.from({length:8},(_,i)=>({
+    id:g*8+i, gates:makeCircuit(), power:1, capacity:1
+  })))
+}
+
+test('roaming preserves genomes, reproduces trajectories and pairs within each range',()=>{
+  for (const n of [4,8]) {
+    const robots = pools(n), copy = structuredClone(robots)
+    const result = planRoam(robots,32)
+    assert.deepEqual(robots,copy)
+    assert.deepEqual(planRoam(robots,32),result)
+    assert.equal(result.frames.length,51)
+    result.frames.forEach(frame=>{
+      assert.equal(frame.length,8*n)
+      for (const {x,y,group} of frame) {
+        assert.equal(Math.floor(x*n/2), group%(n/2))
+        assert.equal(Math.floor(y*2), Math.floor(group/(n/2)))
+      }
+    })
+    result.pairs.forEach((pairs,g)=>assert.deepEqual(pairs.flat().sort((a,b)=>a-b),robots[g].map(b=>b.id)))
+    for (const {x,y,angle,id} of result.frames.at(-1)) assert.deepEqual(result.positions[id],{x,y,angle})
+  }
+})
+
+test('contact begins where continuous paths first meet the encounter radius',()=>{
+  const robots = pools(4)
+  // Independently driven straight tracks meet during the second step.
+  robots[0] = robots[0].slice(0,2)
+  for (const [i,b] of robots[0].entries()) {
+    b.home = {x:(180+i*40)/1400,y:.25,angle:i*Math.PI}
+    b.gates = makeCircuit().map(()=>({op:'BUF',a:8}))
+  }
+  const [encounter] = planRoam(robots,7).encounters[0]
+  assert.equal(encounter.contact,true)
+  assert.ok(encounter.firstContact>1 && encounter.firstContact<2)
+  assert.ok(encounter.distance<1e-8)
+  assert.ok(encounter.tick>encounter.firstContact)
+  robots[0][1].home.y=.39
+  const [miss] = planRoam(robots,7).encounters[0]
+  assert.equal(miss.firstContact,null)
+  assert.equal(miss.contact,false)
+  assert.ok(miss.distance>=139.99)
+})

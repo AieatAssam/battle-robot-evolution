@@ -28,3 +28,17 @@ dialog{max-height:92dvh;overflow:auto;padding:16px}#match{letter-spacing:0}
 #portraits figcaption::first-line{color:white;font-weight:bold}
 #changes{font-size:13px;line-height:1.5;color:#b7c5ca}
 @media(max-width:420px){#portraits{gap:4px}#portraits figcaption{font-size:10px}}
+[hidden]{display:none!important}
+#forestInfo{margin-top:20px}
+#forestInfo p,#proof{color:#aebbbf;font-size:14px;line-height:1.5}
+#forestInfo details{margin-top:12px}
+#back{color:#ccf764}
+#viewTitle{scroll-margin-top:12px}
+#compute{margin-left:auto}
+#match{text-align:right}
+@media(max-width:540px){.controls{flex-wrap:wrap}#seek{min-width:70px}#back{order:5}#params select{max-width:60%;font-size:12px}}
+#paceLabel{font:12px monospace;color:#b6c2c6;margin-left:auto}
+#pace{margin-left:4px}
+@media(max-width:400px){#paceLabel{font-size:0}#pace{font-size:13px}}
+
+#sensors{font:12px/1.45 monospace;color:#b8c5ca}

@@ -1,3 +1,4 @@
+import {planRoam} from './roaming.js'
 import {remember,selectSibling,fixedPolicy,packageCount} from './league.js'
 import {debut,sampleArchive,validEvidence} from './evidence.js'
 import {makeCircuit,mutateCircuit,ops} from './logic.js'
@@ -11,7 +12,7 @@ export function random(s){
 }
 function founder(s,rng,family,initial={}){
    const b={id:s.next++,family,wins:0,score:0,gates:s.randomWiring?randomCircuit(rng):makeCircuit(rng)}
-   for(const k of traits)b[k]=initial[k]??(['length','width','bevel'].includes(k)&&!s.randomWiring?1:.5+rng())
+   for(const k of traits)b[k]=initial[k]??(k==='beacon'?(s.randomWiring?(1+Math.floor(rng()*3))*.5:.5):['length','width','bevel'].includes(k)&&!s.randomWiring?1:.5+rng())
    if(!s.randomWiring)for(let n=0;n<family%4;n++)mutateCircuit(b.gates,rng)
    return b
 }
@@ -19,6 +20,7 @@ export function upgrade(s){
  if(s?.version===2&&Array.isArray(s.pools)){
   for(const pool of s.pools)if(Array.isArray(pool))for(const b of pool){
    if(b&&typeof b==='object'){
+    b.beacon??=.5
     for(const k of ['armour','insulation','length','width','bevel'])if(b[k]===undefined)b[k]=1
    }
   }
@@ -28,7 +30,7 @@ export function upgrade(s){
 export function start(seed,initial={}){
  const s={version:2,randomWiring:!!initial.randomWiring,transfers:0,tested:0,won:0,seed,origin:seed,next:1,round:0,vault:[],pools:[],history:[]}
  const rng=random(s)
- for(let i=0;i<4;i++){
+ for(let i=0;i<(initial.groups===8?8:4);i++){
   const pool=[]
   for(let family=0;family<8;family++){
    const b=founder(s,rng,family,initial)
@@ -44,7 +46,15 @@ export function valid(s){
  const patch=v=>uint(v.from)&&parts.includes(v.part)&&(traits.includes(v.part)?
   Number.isFinite(v.value)&&v.value>=.5&&v.value<=1.5:
   Array.isArray(v.value)&&v.value.length>0&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))&&new Set(v.value.map(([i])=>i)).size===v.value.length)
- try{return s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=32))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=parts.length*9&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&s.pools.length===4&&s.pools.every(p=>p.length===8&&p.every(b=>(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&uint(b.id)&&uint(b.family)&&b.family<8&&uint(b.wins)&&Number.isFinite(b.score)&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)))}catch{return false}
+ const robot=b=>uint(b.id)&&uint(b.family)&&b.family<8&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)
+ const event=e=>{
+  const d=e.detail
+  return typeof e.id==='string'&&uint(e.island)&&uint(e.round)&&e.parents.length===2&&e.parents.every(uint)&&
+   e.children.every(uint)&&uint(d.seed)&&[null,0,1].includes(d.w)&&d.bots.length===2&&d.bots.every(robot)&&
+   d.m.length===2&&d.m.every(m=>uint(m.cost)&&Number.isFinite(m.logic))&&
+   (d.w===null||robot(d.offspring)&&/^[WDL]{6}$/.test(d.record))
+ }
+ try{return (s.events===undefined||Array.isArray(s.events)&&s.events.length<=256&&s.events.every(event))&&s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=s.pools.length*8))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=parts.length*9&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&[4,8].includes(s.pools.length)&&s.pools.every(p=>p.length===8&&p.every(b=>(!b.home||[b.home.x,b.home.y,b.home.angle].every(Number.isFinite))&&(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&robot(b)&&uint(b.wins)&&Number.isFinite(b.score)))}catch{return false}
 }
 export function metrics(b,t){
  const live=cone(b.gates,14,cone(b.gates,15))
@@ -58,15 +68,37 @@ export function metrics(b,t){
 export function survival(outcome,i){
  return outcome.winner===i ? 4096+Math.round(1000*outcome.stats[i].energy) : outcome.elapsed
 }
-export function advance(s,onGroup){
- const rng=random(s), pick=a=>a[Math.floor(rng()*a.length)]
- let best
- s.hall??=[]
- // Every group draws from the same pre-round population.
+// Freeze the generation before dispatch. Each branch owns its RNG, ID range
+// and archive copy. Neither worker count nor arrival order affects selection.
+export function planRound(s){
+ const tour=planRoam(s.pools,s.seed)
  const current=s.pools.map(p=>p.map(b=>b.gates))
- s.round++
- for(const [island,p] of s.pools.entries()){
-  for(let i=7;i>0;i--){const j=Math.floor(rng()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
+ const stream={seed:s.seed},draw=random(stream)
+ const jobs=s.pools.map((pool,island)=>{
+  draw()
+  const local={round:s.round+1,seed:Math.imul(stream.seed^island,0x9e3779b1)>>>0,
+   next:s.next+8*island,randomWiring:s.randomWiring,hall:s.hall??[],
+   transfers:0,tested:0,won:0,evidence:structuredClone(s.evidence??{}),vault:s.vault.slice()}
+  const p=tour.pairs[island].flat().map(id=>{
+   const bot=structuredClone(pool.find(b=>b.id===id))
+   bot.home=tour.positions[id]
+   return bot
+  })
+  return {s:local,current,island,p,encounters:tour.encounters[island]}
+ })
+ return {jobs,tour,seed:stream.seed}
+}
+
+export function solveIsland({s,current,island,p,encounters}){
+ const rng=random(s),pick=a=>a[Math.floor(rng()*a.length)]
+ const events=[]
+ function rememberEvent(detail,children){
+  const {bots,w,graft}=detail
+  const event={id:[s.round,island,events.length].join('-'),round:s.round,island,
+   parents:bots.map(b=>b.id),winner:w===null?null:bots[w].id,children,donor:graft?.from??null,
+   location:encounters[events.length],detail}
+  events.push(event)
+ }
   for(let i=0;i<8;i+=2){
    const bots=p.slice(i,i+2), seed=s.seed
    const outcome=fight(...bots,rng)
@@ -83,7 +115,7 @@ export function advance(s,onGroup){
    if(w===null){
     p[i]=founder(s,rng,Math.floor(rng()*8))
     p[i+1]=founder(s,rng,Math.floor(rng()*8))
-    if(!best)best={rank:0,bots,seed,stats,reason,w,m,island,round:s.round}
+    rememberEvent({rank:0,bots,seed,stats,reason,w,m,island,round:s.round},[p[i].id,p[i+1].id])
     continue
    }
    a.score=m[w].merit+50;a.wins++
@@ -105,15 +137,16 @@ export function advance(s,onGroup){
     }
    }
    const child=structuredClone(a)
+   child.home={...l.home,angle:a.home.angle+Math.PI/2}
    child.id=s.next++;child.wins=child.score=0
 
    // Mutation rate is independent of display scores.
    const k=pick(traits)
-   child[k]=Math.max(.5,Math.min(1.5,child[k]+(rng()-.5)*.34))
+   child[k]=k==='beacon'?pick([.5,1,1.5].filter(n=>n!==child[k])):Math.max(.5,Math.min(1.5,child[k]+(rng()-.5)*.34))
    child.inherited=false
    const mode=(s.round+island+i/2)%4
-   const currentRival=pick(current[(island+1)%4])
-   const past=s.hall.length?pick(s.hall).gates:pick(current[(island+2)%4])
+   const currentRival=pick(current[(island+1)%current.length])
+   const past=s.hall.length?pick(s.hall).gates:pick(current[(island+2)%current.length])
    const {selected,trialWins,record,tested,contested,independent,decisive}=selectSibling(child,graft,
     [currentRival,past,fixedPolicy(mode)],rng,(left,right,seed,options)=>fight(left,right,random({seed}),false,false,options))
    if(selected.controlCopy){
@@ -122,16 +155,51 @@ export function advance(s,onGroup){
    }else graft=undefined
    p[i+1-w]=selected
    const rank=a.score+Math.min(10,a.wins)*3
-   if(!best||rank>best.rank)best={rank,bots,seed,stats,reason,w,m,island,trialWins,record,tested,contested,independent,decisive,mode,donor,graft,child:child.id,offspring:selected,round:s.round}
+   rememberEvent({rank,bots,seed,stats,reason,w,m,island,trialWins,record,tested,contested,independent,decisive,mode,donor,graft,child:child.id,offspring:selected,round:s.round},[selected.id])
   }
-  onGroup?.(island+1,best)
+ return {island,p,events,vault:s.vault,evidence:s.evidence,transfers:s.transfers,tested:s.tested,won:s.won}
+}
+
+export function finishRound(s,seed,results,onGroup){
+ const prior=s.evidence??{}
+ const evidence=structuredClone(prior)
+ let best
+ s.seed=seed
+ s.round++
+ s.next+=8*s.pools.length
+ s.hall??=[]
+ s.events??=[]
+ for(const r of [...results].sort((a,b)=>a.island-b.island)){
+  s.pools[r.island]=r.p
+  for(const key of ['transfers','tested','won'])s[key]+=r[key]
+  for(const [part,counts] of Object.entries(r.evidence)){
+   const total=evidence[part]??={helped:0,hurt:0,same:0}
+   for(const k of ['helped','hurt','same'])total[k]+=counts[k]-(prior[part]?.[k]??0)
+  }
+  for(const entry of r.vault.slice().reverse()){
+   const i=s.vault.findIndex(v=>v.bin===entry.bin)
+   if(i>=0&&s.vault[i].gain>=entry.gain)continue
+   if(i>=0)s.vault.splice(i,1)
+   s.vault.unshift(entry)
+  }
+  for(const event of r.events){
+   s.events.push(event)
+   if(!best||event.detail.rank>best.rank)best=event.detail
+  }
+  onGroup?.(r.island+1,best)
  }
+ s.events=s.events.slice(-256)
+ s.evidence=evidence
  remember(s.hall,s.pools,s.round)
  if(s.round%5===0){
   const elites=s.pools.map(p=>p.reduce((a,b)=>a.wins>b.wins?a:b))
-  s.pools.forEach((p,i)=>p[p.indexOf(elites[i])]=elites[(i+1)%4])
+  s.pools.forEach((p,i)=>p[p.indexOf(elites[i])]=elites[(i+1)%elites.length])
  }
  s.history.push(best.rank);if(s.history.length>60)s.history.shift()
  return best
+}
+export function advance(s,onGroup){
+ const {jobs,seed}=planRound(s)
+ return finishRound(s,seed,jobs.map(solveIsland),onGroup)
 }
 export function replay(b){return fight(...b.bots,random({seed:b.seed}),true).frames}

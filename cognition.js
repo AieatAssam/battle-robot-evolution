@@ -1,12 +1,11 @@
-import {inputs,mutateCircuit,ops,tickCircuit} from './logic.js'
+import {inputs,mutateCircuit,ops,pinRefs,tickCircuit,usesMemory} from './logic.js'
 import {cone} from './harvest.js'
 
-const registers=new Set(['SET_RESET','TOGGLE','DELAY','RISING','FALLING','PULSE','LATCH','SAMPLE'])
 // Paired histories end on identical inputs. A timer alone cannot distinguish them.
 // The probe also checks reversing a decision and responding to a boundary.
 export function probe(gates){
  const live=cone(gates,14,cone(gates,15))
- const cells=[...live].filter(i=>registers.has(gates[i].op)).length
+ const cells=[...live].filter(i=>usesMemory(gates[i].op)).length
  let recall=0,recovery=0,edge=0,tracking=0
  for(const side of [0,1])for(const gap of [2,5,7])for(const charging of [false,true]){
   const memory=[]
@@ -30,8 +29,6 @@ export function probe(gates){
 }
 
 const pinNames=['a','b','c']
-const unary=new Set(['NOT','BUF','TOGGLE','DELAY','RISING','FALLING','PULSE'])
-const activePins=op=>unary.has(op)?1:['MUX','MAJ'].includes(op)?3:2
 const pick=(rng,n)=>Math.min(n-1,Math.floor(rng()*n))
 const gateCount=16
 
@@ -39,7 +36,7 @@ function randomGate(i,rng){
  const op=ops[pick(rng,ops.length)]
  const limit=inputs.length+i
  const gate={op,a:pick(rng,limit),b:pick(rng,limit)}
- if(activePins(op)===3)gate.c=pick(rng,limit)
+ if(pinRefs(gate).length===3)gate.c=pick(rng,limit)
  return gate
 }
 
@@ -63,7 +60,33 @@ function duplicate(gates,rng){
   gates[start+offset]=gate
  }
  const target=gates[start+size+pick(rng,gates.length-start-size)]
- target[pinNames[pick(rng,activePins(target.op))]]=inputs.length+start+size-1
+ target[pinNames[pick(rng,pinRefs(target).length)]]=inputs.length+start+size-1
+}
+
+// Splice a random operator into a live wire using a spare slot. All other
+// paths to the two outputs keep their original gates and wiring.
+function insertOnWire(gates,rng){
+ const live=cone(gates,14,cone(gates,15))
+ const edges=[]
+ for(const target of live){
+  for(const [pin,ref] of pinRefs(gates[target]).entries()){
+   const slots=[]
+   for(let i=Math.max(0,ref-inputs.length+1);i<target;i++){
+    if(!live.has(i))slots.push(i)
+   }
+   if(slots.length)edges.push({target,pin,ref,slots})
+  }
+ }
+ if(!edges.length)return mutateCircuit(gates,rng)
+ const {target,pin,ref,slots}=edges[pick(rng,edges.length)]
+ const slot=slots[pick(rng,slots.length)]
+ const gate=randomGate(slot,rng)
+ gate[pinNames[pick(rng,pinRefs(gate).length)]]=ref
+ gates[slot]=gate
+ const consumer=gates[target]
+ // A legacy MUX can use b as the implicit c. Preserve that third wire.
+ if(consumer.op==='MUX' && consumer.c==null)consumer.c=consumer.b
+ consumer[pinNames[pin]]=inputs.length+slot
 }
 
 export function variant(parent,rng=Math.random){
@@ -71,7 +94,9 @@ export function variant(parent,rng=Math.random){
  const draw=rng()
  if(draw<.2){
   duplicate(gates,rng)
- }else if(draw<.4){
+ }else if(draw<.35){
+  insertOnWire(gates,rng)
+ }else if(draw<.5){
   const i=pick(rng,gates.length)
   gates[i]=randomGate(i,rng)
  }else{

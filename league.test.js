@@ -74,3 +74,21 @@ test('a win lost without charging cannot earn credit, and only the candidate is 
   assert.deepEqual(verifyWin(outcome(null),side,()=>assert.fail()),{independent:0,decisive:0})
  }
 })
+
+test('a trailing sibling skips controls and seats once it cannot tie the leader',()=>{
+ const parent=start(73).pools[0][0]
+ const rivals=[0,1,3].map(fixedPolicy)
+ let bouts=0,controls=0
+ const selection=selectSibling(parent,null,rivals,random({seed:22}),(left,right,seed,options)=>{
+  const side=rivals.includes(right.gates)?0:1
+  if(options)controls++
+  else bouts++
+  const candidate=side===0?left:right
+  return outcome(behavioralKey(candidate.gates)===behavioralKey(parent.gates)?side:1-side)
+ })
+ assert.ok(selection.tested>1)
+ assert.equal(selection.record,'WWWWWW')
+ assert.deepEqual(selection.selected.gates,parent.gates)
+ assert.equal(bouts,6+2*(selection.tested-1))
+ assert.equal(controls,6)
+})

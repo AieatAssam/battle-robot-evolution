@@ -42,3 +42,28 @@ test('physical genes seed, migrate, and validate',()=>{
  upgrade(old);assert.ok(old.pools.flat().every(b=>b.length===1&&b.width===1&&b.bevel===1));assert.ok(valid(old))
  old.pools[0][0].bevel=2;assert.ok(!valid(old))
 })
+
+test('branch completion order preserves ancestry, transfers, RNG and replay',async()=>{
+ const {planRound,solveIsland,finishRound}=await import('./evolution.js')
+ await init()
+ const state=start(29,{groups:8,randomWiring:1})
+ const {jobs,seed}=planRound(state)
+ const results=jobs.map(solveIsland)
+ const second=structuredClone(state)
+ finishRound(state,seed,results)
+ finishRound(second,seed,structuredClone(results).reverse())
+ assert.deepEqual(state,second)
+ assert.equal(state.events.length,32)
+ assert.equal(new Set(state.events.flatMap(e=>e.parents)).size,64)
+ assert.equal(new Set(state.pools.flat().map(b=>b.id)).size,64)
+ const checkpoint=JSON.parse(JSON.stringify(state))
+ assert.ok(valid(checkpoint))
+ for(const event of checkpoint.events.slice(0,4)){
+  const d=event.detail
+  assert.deepEqual(d.bots.map(b=>b.id),event.parents)
+  assert.equal(d.w===null?null:d.bots[d.w].id,event.winner)
+  assert.equal(replay(d).at(-1)[0].energy,d.stats[0].energy)
+ }
+ checkpoint.events[0].detail.bots[0].gates[0].a=99
+ assert.equal(valid(checkpoint),false)
+})

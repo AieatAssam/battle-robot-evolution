@@ -58,3 +58,13 @@ test('duplication keeps external wires, remaps copied dependencies, and reconnec
  assert.equal(child[4].a,12)
  assert.deepEqual(parent,before)
 })
+
+test('wire insertion recruits a spare gate and preserves an implicit MUX branch',()=>{
+ const parent=Array.from({length:16},()=>({op:'BUF',a:0,b:0}))
+ parent[15]={op:'MUX',a:1,b:2}
+ const draws=[.25,.3,0,0,0,0,0]
+ const child=variant(parent,()=>draws.shift())
+ assert.deepEqual(child[0],{op:'AND',a:2,b:0})
+ assert.deepEqual(child[15],{op:'MUX',a:1,b:9,c:2})
+ assert.deepEqual(child[14],parent[14])
+})

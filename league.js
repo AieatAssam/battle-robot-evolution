@@ -49,7 +49,7 @@ export function compareTrials(a,b){
 // Both controls keep the rival, starting pose and charge identical.
 export function verifyWin(result,side,rerun){
  if(result.winner!==side)return {independent:0,decisive:0}
- const drewPower=result.stats.some(s=>s.received>0)
+ const drewPower=result.stats.some(s=>s.received>0||s.magnetic)
  if(drewPower&&rerun({emptyPad:true}).winner!==side)return {independent:0,decisive:0}
  const masked=rerun({emptyPad:true,maskRival:side})
  return {independent:1,decisive:Number(masked.winner!==side)}
@@ -68,19 +68,26 @@ export function selectSibling(child,graft,rivals,rng,play){
   if(visited.has(key))continue
   visited.add(key)
   let independent=0,decisive=0,contested=0
-  const trials=rivals.flatMap((opponent,j)=>{
-   // Give both sides the offspring's exact physical traits.
-   const other={...b,gates:opponent}
-   return [[b,other],[other,b]].map(([left,right],side)=>{
+  const trials=[],winsToVerify=[]
+  const trialCount=rivals.length*2
+  for(let j=0;j<rivals.length;j++){
+   const other={...b,gates:rivals[j]}
+   for(const [side,left,right] of [[0,b,other],[1,other,b]]){
     const run=options=>play(left,right,seeds[j],options)
     const result=run()
-    const proof=verifyWin(result,side,run)
-    independent+=proof.independent
-    decisive+=proof.decisive
-    if(proof.independent&&result.stats[side].challenged)contested++
-    return result
-   })
-  })
+    trials.push(result)
+    if(result.winner===side)winsToVerify.push({result,side,run})
+   }
+   if(best&&winsToVerify.length+trialCount-trials.length<best.rank[0])break
+  }
+  // Only candidates that can still match the leading win count need controls.
+  if(best&&winsToVerify.length<best.rank[0])continue
+  for(const {result,side,run} of winsToVerify){
+   const proof=verifyWin(result,side,run)
+   independent+=proof.independent
+   decisive+=proof.decisive
+   if(proof.independent&&result.stats[side].challenged)contested++
+  }
   const rank=rankTrials(trials,packageCount(b.gates),{contested,decisive,independent})
   const cmp=best?compareTrials(rank,best.rank):1
   if(cmp>0||cmp===0&&rng()<.5)best={bot:b,rank,independent,decisive,contested,record:trials.map((r,i)=>r.winner===null?'D':r.winner===i%2?'W':'L').join('')}

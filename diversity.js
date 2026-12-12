@@ -33,14 +33,22 @@ for(const side of ['left','right']){
  episodes.push([unseen,sensors({[side]:true,charging:true}),charged,charged,close,reversed])
 }
 
+// Use circuit contents because mutation and grafting can edit gates in place.
+const signatures=new Map()
 export function behavioralKey(gates){
- return episodes.map(episode=>{
+ const circuit=JSON.stringify(gates)
+ const hit=signatures.get(circuit)
+ if(hit!==undefined)return hit
+ const signature=episodes.map(episode=>{
   const memory=[]
   return episode.map(sample=>{
    const signals=tickCircuit(gates,sample,memory)
    return Number(signals[23])*2+Number(signals[24])
   }).join('')
  }).join('/')
+ if(signatures.size>=2048)signatures.delete(signatures.keys().next().value)
+ signatures.set(circuit,signature)
+ return signature
 }
 
 const attempts=12
@@ -82,17 +90,20 @@ export function diverseBrood(parentGates,rng=Math.random){
 
 // At the same tick, vary a past sensor history but hold the last inputs
 // identical. Compare actual outputs, so free-running clocks alone cannot pass.
-export function historyDependent(gates){
- const seen=new Map()
- for(const episode of episodes){
-  const memory=[]
-  for(const [tick,sample] of episode.entries()){
-   const signals=tickCircuit(gates,sample,memory)
-   const key=tick+'|'+sample.join(',')
-   const command=Number(signals[23])*2+Number(signals[24])
-   if(seen.has(key)&&seen.get(key)!==command)return true
-   seen.set(key,command)
-  }
+const matched=[]
+const firstOccurrence=new Map()
+let offset=0
+for(const episode of episodes){
+ for(const [tick,sample] of episode.entries()){
+  const key=tick+'|'+sample.join(',')
+  if(firstOccurrence.has(key))matched.push([firstOccurrence.get(key),offset])
+  else firstOccurrence.set(key,offset)
+  offset++
  }
- return false
+ offset++ // episode separator in behavioralKey
+}
+
+export function historyDependent(gates){
+ const signature=behavioralKey(gates)
+ return matched.some(([a,b])=>signature[a]!==signature[b])
 }

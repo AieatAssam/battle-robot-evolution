@@ -1,0 +1,27 @@
+.ancestry{color:#e7edef;min-width:0;font:12px/1.35 ui-monospace,monospace}
+.ancestry-tools,.ancestry-tools label,.ancestry-legend{display:flex;align-items:center;gap:8px}
+.ancestry-tools{justify-content:space-between;flex-wrap:wrap}
+.ancestry-tools label,.ancestry-count{color:#aab4ba}
+.ancestry-tools select{max-width:160px;padding:6px 8px;font:inherit}
+.ancestry-legend{gap:14px;flex-wrap:wrap;margin:12px 0 8px;color:#b6c0c5;font-size:11px}
+.ancestry-legend span::before{content:'';display:inline-block;width:13px;border-top:2px solid #ccf764;vertical-align:middle;margin-right:4px}
+.ancestry-legend .child::before{border-color:#43dfeb}
+.ancestry-legend .graft::before{border-color:#ffae84;border-top-style:dashed}
+.ancestry-scroll{max-height:min(58vh,510px);overflow:auto;overscroll-behavior:contain;border:1px solid #354046;border-radius:8px;background:#11171a;scrollbar-color:#566267 #171d20;overflow-anchor:none}
+.ancestry-board{position:relative;background-image:radial-gradient(#354046 0.8px,transparent 0.8px);background-size:14px 14px}
+.ancestry-board svg{position:absolute;inset:0;pointer-events:none}
+.ancestry-wire{fill:none;stroke:#839499;stroke-width:1.4;opacity:.75}
+.ancestry-wire.survivor{stroke:#ccf764}.ancestry-wire.child{stroke:#43dfeb}.ancestry-wire.graft{stroke:#ffae84;stroke-dasharray:4 3}
+.ancestry-conflict{position:absolute;display:grid;align-content:center;gap:2px;width:176px;height:84px;padding:6px 12px;text-align:left;background:#1a2226;color:#edf0ef;border:1px solid #465258;border-radius:7px;line-height:1.15}
+
+.ancestry-conflict[aria-pressed=true],.ancestry-conflict:focus-visible{border-color:#ccf764;outline:1px solid #ccf764}
+.ancestry-meta,.ancestry-outcome,.ancestry-graft{font-size:11px;color:#b4c1c6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ancestry-match{font:bold 16px/1.25 system-ui;letter-spacing:-.3px}
+.ancestry-graft{color:#ffae84}.ancestry-empty{padding:15px;margin:0}
+
+.ancestry-heading{position:sticky;top:0;z-index:4;display:flex;height:30px;background:#20292d;color:#c5d0d3;font-size:11px;letter-spacing:.04em}
+.ancestry-heading span{display:flex;align-items:center;padding:0 10px;border-right:1px solid #333e42;border-bottom:1px solid #3a4449}
+.ancestry-corner,.ancestry-ruler span{position:sticky;left:0;width:54px;background:#20292d}
+.ancestry-ruler{position:absolute;left:0;right:0;height:144px;border-top:1px solid #303a3e;pointer-events:none}
+.ancestry-ruler span{display:inline-flex;justify-content:center;align-items:center;height:100%;border-right:1px solid #364145;background:#172024;color:#a8b6ba;z-index:2;font-variant-numeric:tabular-nums}
+.ancestry-child{color:#70dde3;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

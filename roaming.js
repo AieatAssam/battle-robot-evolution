@@ -1,0 +1,110 @@
+import { tickCircuit } from './logic.js'
+import { directionSensors, driveModel, JOULES } from './drive.js'
+import { beaconMode, padSensors, sensorWatts } from './senses.js'
+import { PAD_RESERVE, transferEnergy } from './energy.js'
+
+const width = 1400, height = 1000, scale = 20, ticks = 50, dt = 8 / ticks
+const contactRadius = 16
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+const pose = b => ({x:b.x / width, y:b.y / height, angle:b.angle})
+
+function step(bot, group, bounds, site, reserve) {
+  let dx = 0, dy = 0, distance = Infinity
+  for (const other of group) {
+    if (other === bot) continue
+    const x = (other.x - bot.x) / scale, y = (other.y - bot.y) / scale
+    const d = Math.hypot(x,y)
+    if (d < distance) { dx = x; dy = y; distance = d }
+  }
+  const c = Math.cos(bot.angle), s = Math.sin(bot.angle)
+  const edge = side => {
+    const x = bot.x + 17*c - side*9*s, y = bot.y + 17*s + side*9*c
+    return x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom
+  }
+  const padX = (site.x * width - bot.x) / scale, padY = (site.y * height - bot.y) / scale
+  const beacon = bot.mode && padSensors(bot.mode, c*padX+s*padY, c*padY-s*padX, reserve/PAD_RESERVE)
+  const soc = bot.battery / bot.capacity
+  const signals = tickCircuit(bot.genome.gates, [
+    ...directionSensors(c*dx+s*dy,c*dy-s*dx,distance),
+    beacon?.near ?? (distance < 4.25), beacon?.left ?? edge(1), beacon?.right ?? edge(-1),
+    soc < .25, distance * scale <= contactRadius, bot.charging, true
+  ], bot.memory)
+  const wheels = signals.slice(-2).map(bit => bit ? 1 : -1)
+  const supply = driveModel(bot.genome,soc,bot.speeds,wheels,20)
+  const draw = dt * (supply.watts + sensorWatts(bot.mode)) / JOULES
+  const fraction = Math.min(1, bot.battery / draw)
+  const speed = 2.1 * Math.min(1,soc/.13) * fraction
+  bot.battery = Math.max(0,bot.battery - draw)
+  bot.speeds = wheels.map(v => v * speed)
+  const turn = (bot.speeds[1] - bot.speeds[0]) * dt / 1.2
+  const travel = (bot.speeds[0] + bot.speeds[1]) * .5 * scale * dt
+  return {
+    x:clamp(bot.x + travel * Math.cos(bot.angle + turn/2),bounds.left,bounds.right),
+    y:clamp(bot.y + travel * Math.sin(bot.angle + turn/2),bounds.top,bounds.bottom),
+    angle:bot.angle + turn
+  }
+}
+
+function recordApproaches(group, next, records, tick) {
+  let k = 0
+  for (let i=0; i<group.length; i++) for (let j=i+1; j<group.length; j++) {
+    const rec = records[k++]
+    const x = group[i].x - group[j].x, y = group[i].y - group[j].y
+    const vx = next[i].x - next[j].x - x, vy = next[i].y - next[j].y - y
+    const speed2 = vx*vx + vy*vy, dot = x*vx + y*vy
+    const t = speed2 ? clamp(-dot/speed2,0,1) : 0
+    const d = Math.hypot(x + vx*t,y + vy*t)
+    if (d < rec.distance) { rec.distance = d; rec.tick = tick+t }
+    if (d <= contactRadius && rec.firstContact === null) {
+      const excess = x*x + y*y - contactRadius**2
+      rec.firstContact = tick + (excess <= 0 ? 0 : clamp((-dot-Math.sqrt(Math.max(0,dot*dot-speed2*excess))) / speed2,0,1))
+    }
+  }
+}
+
+export function planRoam(pools, seed) {
+  const rng = () => {seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296}
+  const cols = Math.ceil(pools.length/2), rows = Math.ceil(pools.length/cols)
+  const frames = Array.from({length:ticks+1},()=>[])
+  const sites = [], pairs = [], encounters = [], positions = {}
+  pools.forEach((pool,g) => {
+    const col = g%cols, row = Math.floor(g/cols)
+    const bounds = {left:col*width/cols+40,right:(col+1)*width/cols-40,
+      top:row*height/rows+46,bottom:(row+1)*height/rows-46}
+    const site = {x:(col+.5)/cols,y:(row+.5)/rows}
+    sites.push(site)
+    let reserve = PAD_RESERVE
+    const group = pool.map(genome => {
+      const a = rng()*2*Math.PI, radius = 28+rng()*95
+      const x = Number.isFinite(genome.home?.x) ? genome.home.x*width : site.x*width+radius*Math.cos(a)
+      const y = Number.isFinite(genome.home?.y) ? genome.home.y*height : site.y*height+radius*Math.sin(a)
+      const capacity = genome.capacity*12
+      return {genome,id:genome.id,mode:beaconMode(genome),capacity,battery:capacity,memory:[],
+        charging:false,speeds:[0,0],x:clamp(x,bounds.left,bounds.right),y:clamp(y,bounds.top,bounds.bottom),
+        angle:Number.isFinite(genome.home?.angle) ? genome.home.angle : rng()*2*Math.PI}
+    })
+    const records = group.flatMap((a,i)=>group.slice(i+1).map(b=>({ids:[a.id,b.id],firstContact:null,distance:Infinity,tick:0})))
+    for (let tick=0; tick<=ticks; tick++) {
+      for (const b of group) frames[tick].push({...pose(b),id:b.id,group:g})
+      if (tick === ticks) break
+      const next = group.map(b=>step(b,group,bounds,site,reserve))
+      recordApproaches(group,next,records,tick)
+      group.forEach((b,i)=>Object.assign(b,next[i]))
+      const charge = transferEnergy(reserve,dt,group.map(b=>({
+        x:(b.x-site.x*width)/scale,y:(b.y-site.y*height)/scale,battery:b.battery,capacity:b.capacity,wear:0
+      })))
+      reserve = charge.reserve
+      group.forEach((b,i)=>{ b.battery += charge.received[i]; b.charging = charge.received[i]>0 })
+    }
+    for (const b of group) positions[b.id] = pose(b)
+    records.sort((a,b)=>(a.firstContact??Infinity)-(b.firstContact??Infinity) || a.distance-b.distance || a.tick-b.tick)
+    const used = new Set(), selected = []
+    for (const r of records) if (r.ids.every(id=>!used.has(id))) {
+      r.ids.forEach(id=>used.add(id))
+      selected.push({...r,contact:r.firstContact!==null})
+    }
+    encounters.push(selected)
+    pairs.push(selected.map(r=>r.ids))
+  })
+  return {sites,frames,pairs,encounters,positions}
+}

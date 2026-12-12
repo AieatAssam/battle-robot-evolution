@@ -1,0 +1,13 @@
+{"round":0,"seed":29,"bytes":24452,"crossing":0,"optical":11,"magnetic":11,"distinct":32,"history":19,"recall":0,"transfers":0,"tested":0}
+{"round":1,"seed":29,"bytes":91971,"crossing":6,"optical":5,"magnetic":14,"distinct":31,"history":17,"recall":0,"transfers":13,"tested":0}
+{"round":2,"seed":29,"bytes":152402,"crossing":1,"optical":7,"magnetic":15,"distinct":21,"history":19,"recall":0,"transfers":25,"tested":13}
+{"round":3,"seed":29,"bytes":211618,"crossing":2,"optical":7,"magnetic":14,"distinct":21,"history":24,"recall":0,"transfers":33,"tested":25}
+{"round":4,"seed":29,"bytes":268970,"crossing":2,"optical":6,"magnetic":12,"distinct":22,"history":25,"recall":0,"transfers":37,"tested":33}
+{"round":5,"seed":29,"bytes":326226,"crossing":6,"optical":2,"magnetic":15,"distinct":18,"history":24,"recall":0,"transfers":43,"tested":37}
+{"round":6,"seed":29,"bytes":385138,"crossing":5,"optical":0,"magnetic":15,"distinct":22,"history":21,"recall":0,"transfers":52,"tested":43}
+{"round":7,"seed":29,"bytes":441115,"crossing":5,"optical":1,"magnetic":13,"distinct":19,"history":21,"recall":0,"transfers":54,"tested":52}
+{"round":8,"seed":29,"bytes":497994,"crossing":6,"optical":0,"magnetic":18,"distinct":20,"history":19,"recall":0,"transfers":59,"tested":54}
+{"round":9,"seed":29,"bytes":556141,"crossing":2,"optical":0,"magnetic":16,"distinct":16,"history":17,"recall":0,"transfers":68,"tested":59}
+{"round":10,"seed":29,"bytes":613931,"crossing":6,"optical":0,"magnetic":18,"distinct":14,"history":16,"recall":0,"transfers":73,"tested":68}
+{"round":11,"seed":29,"bytes":668237,"crossing":8,"optical":1,"magnetic":16,"distinct":13,"history":19,"recall":0,"transfers":79,"tested":73}
+{"round":12,"seed":29,"bytes":724152,"crossing":7,"optical":2,"magnetic":13,"distinct":14,"history":20,"recall":0,"transfers":83,"tested":79}

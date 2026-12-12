@@ -2,19 +2,29 @@
 
 [Open the lab](https://aieatassam.github.io/battle-robot-evolution/) · [Experiment data](experiments/league.jsonl) · [Developer handoff](handoff.md)
 
-Can a circuit remember which way to turn when a rival leaves its field of view? Watch 32 simulated sumo robots compete, pause a replay and inspect the signals that drove each wheel. Everything runs in your browser. No API keys or accounts required.
+Can a circuit remember which way to turn when a rival leaves its field of view? Watch 32 or 64 robots roam a woodland reserve, trace their descendants and open a past encounter to inspect the signals that drove each wheel. Everything runs in your browser. No API keys or accounts required.
 
-![A sumo replay with the evolution dashboard and gene archive](experiments/arena.png)
+![The woodland reserve and genealogy explorer](experiments/woodland.png)
 
 ## Try an experiment
 
-1. Choose **New run** and enter seed 19. Set all nine traits to 1 to start with equivalent chassis, or leave fields blank for variation.
-2. Watch the directional memory chart. Every second, the robots lose both direction signals for three to nine simulation ticks.
+1. Choose **New run** and enter seed 19. Choose four or eight groups. Fix the physical traits and sensor choice to compare circuits on equivalent bodies, or leave them variable.
+2. Tap a robot to filter the genealogy or select a crossing to replay it. Use Habitat to return. Observe gives each roaming phase time on screen. Maximum speed starts another round as soon as the worker pool finishes.
 3. Pause, scrub the replay and select a gate in **Logic probe**. The trace compares sampled inputs, the selected gate and both wheel commands. The schematic and Verilog exports document the digital model.
 4. Inspect the gene archive. A positive value estimates how much worse a defeated robot did when one of its traits was replaced with its rival's equivalent.
 5. Save a JSON checkpoint before starting another run. Autosave is local to this browser.
 
-Four groups evolve in a web worker. Winners survive, while a tournament among their offspring decides who takes each vacated slot. Siblings face the same three controllers on matched chassis, from both starting positions. New browser runs default to random wiring. Choose Reference circuit for founders derived from the original pursuit controller. Mutations change pins, replace gates or duplicate small connected groups. Motor response differences guide sibling nominations. Only survival determines a battle winner. Every fifth round, survivors with the longest streaks migrate. Rapier handles collisions and wheel impulses. Motors and batteries use simplified models.
+Groups of eight evolve in parallel where workers are available. Winners survive, while a tournament among their offspring decides who takes each vacated slot. Siblings face the same three controllers on matched chassis, from both starting positions. New browser runs default to random wiring. Choose Reference circuit for founders derived from the original pursuit controller. Mutations change active pins, replace gates, duplicate small connected groups or insert a spare gate into a live wire. Motor response differences guide sibling nominations. Only survival determines a battle winner. Every fifth round, survivors with the longest streaks migrate. Rapier handles collisions and wheel impulses. Motors and batteries use simplified models.
+
+## Woodland and genealogy
+
+Each group has its own charging site and geographic range. Circuits steer a simplified differential drive for eight simulated seconds. The first close approaches form pairs, then remaining robots pair by closest path distance. This guarantees four encounters per group. A closest approach can be distant. Opening the replay shows whether paths crossed the proximity threshold. Scenery has no collider. Each encounter runs in a separate Rapier world with fresh battery and circuit state. Roaming controls matchmaking, with energy use local to the roaming phase.
+
+Each genealogy row represents a round. Connections distinguish survivors, offspring and donated traits. The latest 256 encounters retain their parent circuits, seeds, and outcomes in checkpoints, enough for 16 rounds at 32 robots or eight at 64. Replays run on demand. Opening one suspends new rounds. A round already in flight may finish.
+
+The 16 gate slots now support 22 operations including a clocked consensus element that holds its previous state on disagreement and a JK flip-flop that toggles when both inputs are high. Both lower to NAND and D flip-flop networks. An optical or magnetic beacon gene trades three standard inputs for pad proximity, left and right. Optical pickups respond to a forward light, while magnetic pickup strength decays with distance and remaining reserve and is ambiguous front to back. The extra loads are illustrative. The exported indicator board still accepts manually supplied signals.
+
+Run `node woodland.mjs` for the [12-round study](experiments/woodland.jsonl). Seed 29 ended with 14 distinct control signatures, 20 history-dependent controllers and zero above chance on directional recall. Run `npm run build` and `node throughput.mjs` for a five-round local Chrome timing check. One ten-core browser run averaged 921 ms over the last four rounds at maximum speed versus 2529 ms for revision 382b461. This measures end-to-end throughput with different workloads. It cannot isolate the effect of parallelism or establish greater intelligence.
 
 ## Survival rules
 
@@ -52,7 +62,7 @@ Starting distances vary across battles. Larger batteries add mass. Damage lowers
 
 ### Competition check
 
-Run `node competition.mjs` for the [matched trials](experiments/competition.jsonl). Each population slot faces one separate founder controller on that founder’s chassis from both sides. Three populations give 192 trials per checkpoint. From founding to round six, wins rose from 96 to 159, empty-pad wins from 91 to 140, sensing-dependent wins from 21 to 27 and contested wins from 1 to 3. All three final contested wins came from one population. The share of wins retained without the pad fell slightly. These are repeated measurements on a small panel, with no comparison against the previous selection rules. They do not establish that active challenges became the dominant strategy.
+At revision 382b461 run `node competition.mjs` for the [matched trials](experiments/competition.jsonl). Each population slot faces one separate founder controller on that founder’s chassis from both sides. Three populations give 192 trials per checkpoint. From founding to round six, wins rose from 96 to 159, empty-pad wins from 91 to 140, sensing-dependent wins from 21 to 27 and contested wins from 1 to 3. All three final contested wins came from one population. The share of wins retained without the pad fell slightly. These are repeated measurements on a small panel, with no comparison against the previous selection rules. They do not establish that active challenges became the dominant strategy.
 
 ### Historical eight-round comparison
 
