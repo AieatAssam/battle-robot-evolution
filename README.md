@@ -32,3 +32,14 @@ Clearing state impaired these evolved circuits. This measures dependence on stor
 Use Node 24. Run `npm ci`, `npm test`, then `npm run dev`. Generate a static site with `npm run build`. With Chrome installed, run `node smoke.mjs` and `node mobile.mjs` against the build. Reproduce the experiment with `node benchmark.mjs 15`. Append a seed to run just one population.
 
 Inspired by [Invention Machine](https://github.com/AieatAssam/invention-machine) and [MAP-Elites](https://arxiv.org/abs/1504.04909). Circuit simulation is clocked Boolean logic. The exports have no analogue, layout or manufacturing validation.
+
+## 74HC indicator bench
+
+Pause a replay, select a circuit and choose **Route & check board**. The browser compiles all operations to NAND gates and rising-edge D flip-flops, places the parts and routes signals locally. The arena uses the same compiled network. Only a passing layout exposes the KiCad board download. The BOM, legacy netlist and test vectors are available separately for inspection.
+
+The prototype is a standalone manual indicator board. J1 pins 1 and 2 are VCC and ground, pins 3–10 follow the eight simulated inputs in order, pin 11 is the sampling clock and pin 12 clears memory when low. The slow clock cue on pin 10 is distinct from sampling. Reset before the first vector. Allow filtered inputs to settle and read D1 and D2 before each rising edge. It has no motor drivers.
+
+- Logic uses [SN74HC00N](https://www.ti.com/lit/ds/symlink/sn74hc00.pdf) and [SN74HC74N](https://www.ti.com/lit/ds/symlink/sn74hc74.pdf). Each IC has a local 100 nF bypass. A 10 µF polarized capacitor is near J1.
+- Manual contacts use 10 kΩ bias, 47 kΩ series filtering, 220 nF to ground (1 µF on reset) and two [SN74HC14N](https://www.ti.com/lit/ds/symlink/sn74hc14.pdf) Schmitt stages per channel. See [TI's debounce note](https://www.ti.com/lit/an/scea094/scea094.pdf). The nominal driven RC time constant is 10.34 ms for ordinary inputs. Actual switching depends on thresholds, source impedance and component tolerances.
+- The four-layer draft uses outer signal tracks, an inner ground plane and an inner supply plane. Refill zones in KiCad. The browser checks signal continuity, copper spacing, decoupling placement, conditioning networks and 256 settled digital test vectors. It cannot validate plane fills or analogue transients.
+- [Board checks](https://github.com/AieatAssam/battle-robot-evolution/actions/workflows/boards.yml) fills zones and runs KiCad 9 error-level DRC on two representative fixtures. Run locally with Docker via `bash verify-board.sh`. Every evolved design is different. Run DRC on your own board and review warnings, footprint dimensions, supply and timing margins, contact bounce, and manufacturing rules before considering a build. No physical prototype has been tested.

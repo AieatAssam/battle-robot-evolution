@@ -1,9 +1,10 @@
+import {board,bom,netlist,vectors} from './hardware.js'
 import {probe} from './cognition.js'
 import {draw} from './arena.js'
 import {label,valid} from './evolution.js'
-import {inputs,bench,verilog} from './logic.js'
+import {inputs,bench,verilog,tickCircuit} from './logic.js'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
-let worker,state,best,frames=[],paused=false,busy=false,index=0,last=0,chosen=14,until=0
+let layoutJob,worker,state,best,frames=[],paused=false,busy=false,index=0,last=0,chosen=14,until=0
 const key='relay-checkpoint-2'
 function download(name,text){
  const a=document.createElement('a')
@@ -11,6 +12,7 @@ function download(name,text){
  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
 function begin(load,initial={},seed){
+ clearLayout()
  worker?.terminate()
  worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'})
  busy=true;frames=[];best=null;state=null;until=0;pause(false)
@@ -45,9 +47,21 @@ function begin(load,initial={},seed){
  worker.postMessage(load?{load}:{initial,seed:seed??crypto.getRandomValues(new Uint32Array(1))[0]})
 }
 function selected(){return best?.bots[$('bot').selectedIndex]}
+function clearLayout(){
+ layoutJob?.terminate()
+ $('layout').disabled=false
+ $('getBoard').hidden=true
+ $('getBoard').onclick=null
+ $('checks').replaceChildren()
+ $('routing').textContent=''
+}
 function gates(){
+ clearLayout()
  if(!best)return
  const report=probe(selected().gates)
+ const circuit=board(selected().gates)
+ const {nands,ffs}=circuit.network
+ $('parts').textContent=nands.length+' NAND gates · '+ffs.length+' flip-flops · '+circuit.parts.filter(p=>p.ref.startsWith('U')).length+' DIP chips'
  $('report').textContent=report.cells+' active memory cells · '+report.recall+'/12 recall · '+report.recovery+'/12 reversals'
  $('probe').replaceChildren(...selected().gates.map((g,i)=>{
   const el=document.createElement('button');el.textContent=g.op
@@ -133,3 +147,37 @@ function showArchive(){
  }))
 }
 $('archive').ontoggle=()=>{if(state)showArchive()}
+
+$('pcb').onclick=()=>best&&download(label(selected())+'.net',netlist(board(selected().gates)))
+$('bom').onclick=()=>best&&download(label(selected())+'-bom.csv',bom(board(selected().gates)))
+$('vectors').onclick=()=>best&&download(label(selected())+'-test.csv',vectors(selected().gates,tickCircuit))
+
+$('layout').onclick=()=>{
+ if(!best)return
+ pause(true)
+ const name=label(selected())
+ clearLayout()
+ const job=layoutJob=new Worker(new URL('./pcb-worker.js',import.meta.url),{type:'module'})
+ $('layout').disabled=true
+ $('routing').textContent='Routing '+name+'…'
+ function finish(message){
+  $('routing').textContent=message
+  $('layout').disabled=false
+  job.terminate()
+ }
+ job.onerror=()=>finish('Layout worker failed. The netlist is still available.')
+ job.onmessage=({data})=>{
+  if(data.error)return finish(data.error)
+  for(const check of data.checks){
+   const line=document.createElement('p')
+   line.textContent=(check.ok?'✓ ':'✕ ')+check.name+(check.detail?' · '+check.detail:'')
+   line.className=check.ok?'pass':'fail'
+   $('checks').append(line)
+  }
+  if(!data.text)return finish('Export blocked. Review the failed checks.')
+  $('getBoard').hidden=false
+  $('getBoard').onclick=()=>download(name+'.kicad_pcb',data.text)
+  finish(name+' · '+data.summary+'. Refill zones and run DRC before use.')
+ }
+ job.postMessage(selected().gates)
+}

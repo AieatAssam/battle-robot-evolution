@@ -38,3 +38,20 @@ test('founder and memory bench layouts route with local bypassing and two power 
   }
  }
 })
+
+import {preflight} from './preflight.js'
+test('in-browser checks block missing decoupling, changed filters and incorrect indicators',()=>{
+ const gates=makeCircuit()
+ const {layout,routing}=design(gates)
+ const run=()=>preflight(gates,layout,routing).map(c=>c.ok)
+ assert.deepEqual(run(),[true,true,true])
+ const cap=layout.components.find(p=>p.value==='100nF')
+ cap.value='missing'
+ assert.deepEqual(run(),[true,false,true])
+ const rc=layout.components.find(p=>p.value==='220nF')
+ rc.value='missing'
+ assert.equal(run()[0],false)
+ rc.value='220nF'
+ layout.components.find(p=>p.ref==='D1').pins.reverse()
+ assert.equal(run()[0],false)
+})

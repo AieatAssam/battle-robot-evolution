@@ -27,7 +27,10 @@ try{
  await page.setViewportSize({width:390,height:844})
  await page.evaluate(()=>scrollTo(0,0))
  await page.screenshot({path:'/private/tmp/relay-phone.png',scale:'css'})
- for(const id of ['diagram','hdl','save']){
+ await tap('#layout')
+ await page.waitForSelector('#getBoard',{timeout:15000})
+ assert.equal(await page.locator('#checks .pass').count(),3)
+ for(const id of ['diagram','hdl','pcb','bom','vectors','getBoard','save']){
   const [file]=await Promise.all([page.waitForEvent('download'),tap('#'+id)])
   assert.equal(await file.failure(),null)
  }

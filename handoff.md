@@ -19,3 +19,7 @@ Use cheap agents for isolated modules and tests, mid tier for integration, top t
 ## Experiment notes
 
 Run node benchmark.mjs 15 for the three-seed study. See README.md and experiments/. cognition.js tests paired histories and introduces paired sequential variants. Signal traces sample at half the logic frequency and can miss short pulses. sim.js models contact impulses, traction, motor loading and a six-tick directional blackout. The fifth fight argument resets only the first controller for the ablation study. Legacy version 2 saves retain genomes but outcomes change under the new physics and synchronous semantics. Future comparisons should randomize blackout duration and vary the held-out opponents. Identify overfitting before increasing memory rewards.
+
+## Hardware bench and Pages checks
+
+lower.js compiles all gates into NANDs and D flip-flops. sim.js uses the compiled network. logic.js is the reference for the equivalence tests. hardware.js maps packages, manual inputs and LEDs. placement.js, router.js and kicad.js emit the four-layer prototype. pcb-worker.js invokes preflight.js and copper.js in the browser. A failed check blocks board download. Browser tests require Chrome. Run npm run build, node mobile.mjs and node smoke.mjs. The Board checks workflow uses the official KiCad image to fill planes and run error-level DRC on sample.mjs with and without --memory. It runs separately from Pages. Individual user designs never leave the browser. See README.md for limitations and part sources.
