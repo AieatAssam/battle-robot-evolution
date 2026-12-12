@@ -8,17 +8,23 @@ Can a circuit remember which way to turn when its sensors go dark? Watch 32 simu
 
 ## Try an experiment
 
-1. Choose **New run** and enter seed 19. Set all four traits to 1 to start with equivalent chassis, or leave fields blank for variation.
+1. Choose **New run** and enter seed 19. Set all six traits to 1 to start with equivalent chassis, or leave fields blank for variation.
 2. Watch the directional memory chart. Every second, the robots lose both direction signals for six simulation ticks.
 3. Pause, scrub the replay and select a gate in **Logic probe**. The trace compares sampled inputs, the selected gate and both wheel commands. The schematic and Verilog exports document the digital model.
 4. Inspect the gene archive. A positive value estimates how much worse a defeated robot did when one of its traits was replaced with its rival's equivalent.
 5. Save a JSON checkpoint before starting another run. Autosave is local to this browser.
 
-Four groups evolve in a web worker. Winners survive, while a tournament among their offspring decides who takes each vacated slot. Siblings compete against the same outside challenger. Some mutations introduce paired registers. Selection rewards tracking, remembering a cue, reversing course and responding to an edge. Every fifth round, leading survivors migrate. Rapier handles collisions and wheel impulses. Motors and batteries use simplified models.
+Four groups evolve in a web worker. Winners survive, while a tournament among their offspring decides who takes each vacated slot. Siblings compete against the same outside challenger. Some mutations introduce paired registers. A directional memory probe nominates a candidate for sibling trials. Only survival determines a battle winner. Every fifth round, survivors with the longest streaks migrate. Rapier handles collisions and wheel impulses. Motors and batteries use simplified models.
 
-## Does memory help?
+## Survival rules
 
-We ran 15 rounds for each of three seeds. At each checkpoint the two leading survivors per group faced eight held-out founders. At round zero the first two founders per group were used. Each row below represents 192 bouts per condition.
+A circular wall holds the entire chassis inside the arena. There is no time limit. A battery reaching zero or structural failure ends a life. If both shut down together, two unrelated founders replace them. A surviving parent gets one offspring slot. Its sibling trials use separate simulation copies. If none survive those trials, the longest-lived design is selected for the slot. Cost and control affect which replay is featured.
+
+Steady contact causes no wear. New impacts above a compliance threshold dissipate energy based on relative normal speed and effective mass. Armour trades added mass for reduced hull loss. Hull damage reduces available torque. Every four simulated seconds an abstract arena surge temporarily reduces drive and drains charge. Insulation shortens that disruption. These are simplified game models with no measured material calibration.
+
+## Does memory help? Historical experiment
+
+Before the survival-only change, we ran 15 rounds for each of three seeds. At each checkpoint the two leading survivors per group faced eight held-out founders. At round zero the first two founders per group were used. Each row below represents 192 bouts per condition.
 
 | Round | Evolved chassis | Standard chassis | Standard chassis, memory cleared every tick |
 | --- | ---: | ---: | ---: |
@@ -29,7 +35,7 @@ Clearing state impaired these evolved circuits. This measures dependence on stor
 
 ## Development
 
-Use Node 24. Run `npm ci`, `npm test`, then `npm run dev`. Generate a static site with `npm run build`. With Chrome installed, run `node smoke.mjs` and `node mobile.mjs` against the build. Reproduce the experiment with `node benchmark.mjs 15`. Append a seed to run just one population.
+Use Node 24. Run `npm ci`, `npm test`, then `npm run dev`. Generate a static site with `npm run build`. With Chrome installed, run `node smoke.mjs` and `node mobile.mjs` against the build. Run a new survival-only experiment with `node benchmark.mjs 15`. Append a seed to run just one population.
 
 Inspired by [Invention Machine](https://github.com/AieatAssam/invention-machine) and [MAP-Elites](https://arxiv.org/abs/1504.04909). Circuit simulation is clocked Boolean logic. The exports have no analogue, layout or manufacturing validation.
 

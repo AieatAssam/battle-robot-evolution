@@ -5,7 +5,7 @@ import { fight, init } from './sim.js';
 
 const constant = inputs.indexOf('true');
 const spin = {
-  capacity: 1.5,
+  capacity: 1.5, insulation: 1.5, armour: 1,
   mass: 1,
   power: 1.5,
   grip: 1,
@@ -108,3 +108,30 @@ test('amnesia clears the first controller state each tick', () => {
   assert.equal(amnesia.frames[1][0].signals.at(-2), false);
   assert.equal(amnesia.frames[1][1].signals.at(-2), true);
 });
+
+test('solid walls constrain the full body and sustained pressure cannot grind away hull',()=>{
+ const outward={...spin,power:1, gates:spin.gates.map(g=>({...g,op:'NOT'}))}
+ const bout=fight(outward,outward,()=>.5,true)
+ assert.equal(bout.winner,null)
+ assert.equal(bout.reason,'double shutdown')
+ assert.ok(bout.elapsed>360)
+ assert.ok(bout.frames.flat().every(p=>Math.hypot(p.x,p.y)<=4.450001))
+ const atWall=bout.frames.map(pair=>pair[0]).filter(p=>Math.hypot(p.x,p.y)>4.44)
+ assert.ok(atWall.length>30)
+ assert.ok(atWall[0].integrity<1)
+ assert.equal(atWall.at(-1).integrity,atWall[0].integrity)
+ assert.equal(bout.stats[0].energy,0)
+})
+test('a winner must still be functional when the rival loses power',()=>{
+ const bout=fight(spin,{...spin,capacity:.5},seeded(7))
+ assert.equal(bout.reason,'battery depleted')
+ assert.equal(bout.winner,0)
+ assert.equal(bout.stats[1].energy,0)
+ assert.ok(bout.stats[0].energy>0)
+})
+test('sustained pushing does not accumulate contact damage',()=>{
+ const drive={...spin,gates:spin.gates.map(g=>({...g,op:'BUF'}))}
+ const bout=fight(drive,drive,()=>.5,true)
+ const impacts=new Set(bout.frames.map(f=>f[0].integrity))
+ assert.equal(impacts.size,2)
+})

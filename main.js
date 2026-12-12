@@ -1,7 +1,7 @@
 import {board,bom,netlist,vectors} from './hardware.js'
 import {probe} from './cognition.js'
 import {draw} from './arena.js'
-import {label,valid} from './evolution.js'
+import {label,valid,upgrade} from './evolution.js'
 import {inputs,bench,verilog,tickCircuit} from './logic.js'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
 let layoutJob,worker,state,best,frames=[],paused=false,busy=false,index=0,last=0,chosen=14,until=0
@@ -16,6 +16,9 @@ function begin(load,initial={},seed){
  worker?.terminate()
  worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'})
  busy=true;frames=[];best=null;state=null;until=0;pause(false)
+ $('result').hidden=true;$('duel').replaceChildren();$('probe').replaceChildren()
+ $('match').textContent='Simulating first battles…'
+ $('vault').textContent='Testing survivors and donor traits…'
  worker.onerror=()=>{$('match').textContent='Simulation failed to start'}
  worker.onmessage=({data})=>{
   busy=false
@@ -38,8 +41,8 @@ function begin(load,initial={},seed){
    best=data.best;frames=data.frames;index=0;until=0
    $('seek').max=frames.length-1
    $('match').textContent='REPLAY  /  R'+best.round+'  ·  GROUP '+(best.island+1)
-   $('vault').textContent='Round '+best.round+' · '+(best.donor?'Robot '+best.donor.from+' donated '+best.donor.part+' (+'+best.donor.gain+')'+'. ':'No new donation. ')+(best.graft?'Child '+best.child+' inherited '+best.graft.part+' (replay +'+best.graft.delta+')'+' from '+best.graft.from+'.':'Child '+best.child+' used mutation alone.')
-   $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><small>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small></article>').join('')
+   $('vault').textContent=best.w===null?'Both shut down. Two new founders enter the population.':'Round '+best.round+' · '+(best.donor?'Robot '+best.donor.from+' donated '+best.donor.part+' (+'+best.donor.gain+')'+'. ':'No new donation. ')+(best.graft?'Child '+best.child+' inherited '+best.graft.part+' (replay +'+best.graft.delta+')'+' from '+best.graft.from+'.':'Child '+best.child+' used mutation alone.')
+   $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><div id="hull'+j+'" class="hull"></div><small>Armour '+b.armour.toFixed(2)+' · Insulation '+b.insulation.toFixed(2)+'<br>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small></article>').join('')
    best.bots.forEach((b,i)=>$('bot').options[i].text=label(b))
    gates();paint()
   }
@@ -74,8 +77,8 @@ function paint(){
  draw(canvas,pair,best.bots,frames.slice(Math.max(0,index-32),index))
  $('seek').value=index
  $('result').hidden=index<frames.length-1
- $('result').textContent=label(best.bots[best.w])+' wins · '+best.reason
- pair.forEach((p,j)=>{$('pct'+j).textContent=Math.round(p.energy*100)+'%';$('bar'+j).value=p.energy})
+ $('result').textContent=best.w===null?'Double shutdown · no survivor':label(best.bots[best.w])+' wins · '+best.reason
+ pair.forEach((p,j)=>{$('pct'+j).textContent=Math.round(p.energy*100)+'%';$('bar'+j).value=p.energy;$('hull'+j).textContent='Hull '+Math.round(100*p.integrity)+'%'+(p.fault?' · Surge':'')})
  const signals=pair[$('bot').selectedIndex].signals
  const g=selected().gates[chosen],name=n=>inputs[n]??'G'+(n-8)
  Array.from($('probe').children).forEach((el,j)=>el.className=(signals[j+9]?'on ':'')+(j===chosen?'selected':''))
@@ -107,7 +110,7 @@ $('load').onclick=()=>$('file').click()
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return
  try{if(f.size>1000000)throw Error()
- const s=JSON.parse(await f.text());if(!valid(s))throw Error();begin(s)}
+ const s=JSON.parse(await f.text());if(!valid(upgrade(s)))throw Error();begin(s)}
  catch{alert('Invalid Relay checkpoint')}finally{e.target.value=''}
 }
 let wasPaused
@@ -123,7 +126,7 @@ $('diagram').onclick=()=>best&&download(label(selected())+'.svg',bench(selected(
 $('hdl').onclick=()=>best&&download(label(selected())+'.v',verilog(selected().gates))
 let saved
 try{saved=JSON.parse(localStorage.getItem(key))}catch{}
-begin(valid(saved)?saved:null)
+begin(valid(upgrade(saved))?saved:null)
 setInterval(()=>{
  if(!busy&&!paused&&!document.hidden){
   busy=true;worker.postMessage({show:!frames.length||!!until&&performance.now()>until})

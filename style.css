@@ -16,3 +16,4 @@ dialog{max-height:92dvh;overflow:auto;padding:16px}#match{letter-spacing:0}
 @media(max-width:400px){header strong{font-size:14px;letter-spacing:0}nav button{font-size:12px;padding:6px}#probe button{font-size:11px}#branches span{padding:4px}#duel article .row{flex-wrap:wrap}#chips{grid-template-columns:repeat(3,1fr)}}
 #memoryTrend,#trace{width:100%;background:#121619;margin-top:12px;border-radius:4px}#probe .selected{border-color:#ccf764}#report{font:12px/1.5 monospace;margin-bottom:0}
 #checks p{font-size:13px;margin:7px 0}.pass{color:#ccf764}.fail{color:#ff885a}#layout{margin-bottom:6px}#getBoard{background:#ccf764;color:#101316}
+.hull{font:12px monospace;margin:5px 0 7px}

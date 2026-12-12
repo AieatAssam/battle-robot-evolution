@@ -2,7 +2,7 @@ const W = 1400
 const H = 1000
 const CX = 700
 const CY = 500
-const SCALE = 90
+const SCALE = 84
 const R = 450
 let background
 
@@ -217,7 +217,7 @@ function drawBot(g, bot, trait, color, dark, index, position) {
   const power = clamp(trait?.power ?? 1, .5, 1.5)
   const capacity = clamp(trait?.capacity ?? 1, .5, 1.5)
   const grip = clamp(trait?.grip ?? 1, .5, 1.5)
-  const size = .94 + mass * .08
+  const size = .72 + mass * .04
   const wide = index % 2 === 1
   g.save()
   g.translate(x, y)
@@ -234,6 +234,9 @@ function drawBot(g, bot, trait, color, dark, index, position) {
   rectangle(g, -42, -41, 84, 80, 20, 'rgba(0, 0, 0, .7)')
   g.restore()
 
+  if(bot.fault){
+    g.strokeStyle='#ffe57c';g.lineWidth=4;g.beginPath();g.arc(0,0,58,0,Math.PI*2);g.stroke()
+  }
   drawTreads(g, position, grip, wide)
 
   const outline = wide
