@@ -1,0 +1,46 @@
+export const traits=['mass','power','capacity','grip']
+export const parts=[...traits,'left','right']
+
+// Copy a complete output cone. Fixed slot addresses keep internal wires intact.
+export function cone(gates,i,seen=new Set()){
+ if(i<0||seen.has(i))return seen
+ seen.add(i)
+ const {op,a,b,c}=gates[i]
+ cone(gates,a-9,seen)
+ if(!['NOT','BUF','TOGGLE','DELAY','RISING','FALLING','PULSE'].includes(op))cone(gates,b-9,seen)
+ if(['MUX','MAJ'].includes(op)&&c!=null)cone(gates,c-9,seen)
+ return seen
+}
+export function extract(bot,part){
+ if(traits.includes(part))return bot[part]
+ return [...cone(bot.gates,part==='left'?14:15)].map(i=>[i,bot.gates[i]])
+}
+export function apply(bot,{part,value}){
+ if(traits.includes(part))bot[part]=value
+ else for(const [i,g] of value)bot.gates[i]={...g}
+ return bot
+}
+export function archive(vault,entry,stats){
+ // One elite per part and behavior bin, even for unusual losing strategies.
+ const bin=entry.part+'-'+Math.min(2,Math.floor(stats.energy*3))+'-'+Math.min(2,Math.floor(stats.control*3))
+ const i=vault.findIndex(v=>v.bin===bin)
+ if(i>=0&&vault[i].gain>=entry.gain)return
+ if(i>=0)vault.splice(i,1)
+ vault.unshift({...entry,bin})
+}
+export function harvest(winner,loser,t,vault,score){
+ if(t.damage>=.65)return
+ const options=parts.filter(k=>JSON.stringify(extract(winner,k))!==JSON.stringify(extract(loser,k)))
+ if(!options.length)return
+ let best
+ const baseline=score(loser)
+ for(const part of options){
+  const replaced=apply(structuredClone(loser),{part,value:extract(winner,part)})
+  const gain=baseline-score(replaced)
+  if(gain<=0)continue
+  const entry={from:loser.id,part,value:extract(loser,part),gain}
+  archive(vault,entry,t)
+  if(!best||gain>best.gain)best=entry
+ }
+ return best
+}

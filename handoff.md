@@ -1,0 +1,21 @@
+# Relay handoff
+
+Single app at repository root. Node 24. Run npm ci, npm test, npm run dev or npm run build. With Chrome installed run node smoke.mjs and node mobile.mjs after building. Pages workflow targets main and dist with relative asset paths. Pages uses GitHub Actions. No runtime services, keys or CDN. Public repository is AieatAssam/battle-robot-evolution.
+
+## Architecture
+
+- main.js owns playback, JSON import/export and localStorage autosave. A checkpoint contains the last complete round and RNG, not the viewed replay. New run accepts a uint32 seed and optional fixed mass, power, capacity and grip from 0.5 to 1.5. Blank traits vary. Reload continues from the next round. Version 2 only.
+- worker.js interleaves four evolving groups in a single web worker to limit mobile CPU pressure. main.js suspends requests in hidden tabs and when paused. arena.js renders only the featured bout. The chart covers up to 60 rounds, including unseen ones.
+- sim.js uses Rapier 2D at 30 Hz, samples at 15 Hz, and frees worlds after each match. Energy units and wear are heuristic. logic.js evaluates 16 ordered Boolean gates, including ticked memory. The SVG and Verilog describe a digital simulation bench. No voltage, timing closure, analogue circuits or fabrication validation.
+- evolution.js shuffles groups, eliminates losers, selects one offspring per winner in a cross-group sibling tournament and exchanges top survivors every five rounds. Rank includes streak, control, tracking, recall and reversal tests, energy use, damage and build cost. The latter two cost models need calibration.
+- harvest.js tests every differing trait from sufficiently intact losers with a same-seed replacement replay. The 54 slots cover six trait types by three remaining energy bands by three center-control bands. Keep the largest positive drop per niche. The strongest local candidate gets a winner-side trial. Without a local candidate, sample the vault with 35% probability. A changed hybrid scoring at least as well transfers its trait after mutation. Complete upstream gates are copied at matching addresses, so shared circuitry can affect both outputs. Debut wins count the first actual match after transfer.
+
+## Evidence and limits
+
+Design references include [Invention Machine](https://github.com/AieatAssam/invention-machine), [selection and inheritance](https://www.open.edu/openlearn/nature-environment/natural-history/evolution-through-natural-selection/content-section-4.1) and [MAP-Elites](https://arxiv.org/abs/1504.04909). The loser archive adapts the diversity idea. Single-opponent score changes are contextual and debut wins are observational. Improvement and deliberate preservation have not been demonstrated. Wear applies to the entire body. Next compare transfer versus mutation alone across paired seeds and held-out rivals. Consider localized wear, evolving topology and more detailed energy storage on a noncombat bench. Test actual iOS Safari and Android hardware.
+
+Use cheap agents for isolated modules and tests, mid tier for integration, top tier only for unresolved architecture. Update this document as features change.
+
+## Experiment notes
+
+Run node benchmark.mjs 15 for the three-seed study. See README.md and experiments/. cognition.js tests paired histories and introduces paired sequential variants. Signal traces sample at half the logic frequency and can miss short pulses. sim.js models contact impulses, traction, motor loading and a six-tick directional blackout. The fifth fight argument resets only the first controller for the ablation study. Legacy version 2 saves retain genomes but outcomes change under the new physics and synchronous semantics. Future comparisons should randomize blackout duration and vary the held-out opponents. Identify overfitting before increasing memory rewards.

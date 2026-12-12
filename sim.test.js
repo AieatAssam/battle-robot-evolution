@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { before, test } from 'node:test';
+import { inputs } from './logic.js';
+import { fight, init } from './sim.js';
+
+const constant = inputs.indexOf('true');
+const spin = {
+  capacity: 1.5,
+  mass: 1,
+  power: 1.5,
+  grip: 1,
+  gates: Array.from({ length: 16 }, (_, i) => ({
+    op: i === 15 ? 'NOT' : 'BUF',
+    a: constant,
+    b: 0,
+  })),
+};
+
+function seeded(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+before(() => init());
+
+test('drive power draws from the battery throughout a bout', () => {
+  const weaker = { ...spin, power: 0.5 };
+  const { frames, stats } = fight(spin, weaker, seeded(123), true);
+
+  for (const [index, stat] of stats.entries()) {
+    let previous = 1;
+    for (const frame of frames) {
+      const { energy } = frame[index];
+      assert.ok(energy >= 0 && energy <= previous);
+      previous = energy;
+    }
+    assert.ok(stat.used > 0);
+    assert.ok(Math.abs(stat.energy + stat.used / (spin.capacity * 12) - 1) < 1e-9);
+  }
+  assert.ok(stats[0].used > stats[1].used);
+  assert.ok(stats[0].energy < stats[1].energy);
+});
+
+test('a depleted battery raises the low-energy sensor and weakens drive', () => {
+  const smallBattery = { ...spin, capacity: 0.5 };
+  const { frames } = fight(smallBattery, spin, seeded(123), true);
+  const low = inputs.indexOf('low');
+  assert.equal(frames[0][0].signals[low], false);
+  assert.equal(frames.at(-1)[0].signals[low], true);
+  assert.equal(frames.at(-1)[1].signals[low], false);
+
+  const angularStep = (robot, frame) => {
+    const delta = frames[frame][robot].angle - frames[frame - 1][robot].angle;
+    return Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta)));
+  };
+  assert.ok(angularStep(0, 15) > 0.01);
+  assert.ok(angularStep(0, frames.length - 2) < angularStep(1, frames.length - 2) / 2);
+});
+
+test('the same seed reproduces the bout and its recorded frames', () => {
+  const other = { ...spin, power: 0.7, capacity: 0.55 };
+  const result = fight(spin, other, seeded(123), true);
+  assert.deepEqual(result, fight(spin, other, seeded(123), true));
+  assert.notDeepEqual(result.frames[0], fight(spin, other, seeded(124), true).frames[0]);
+});
+
+test('opposed wheel commands turn about the axle without propelling the chassis', () => {
+  const { frames } = fight(spin, spin, () => 0.5, true);
+  const first = frames[0][0];
+  const later = frames[5][0];
+  assert.ok(Math.hypot(later.x - first.x, later.y - first.y) < 0.0001);
+  assert.ok(Math.abs(later.angle - first.angle) > 0.1);
+});
+
+test('wheel grip limits acceleration and Rapier contact drives wear', () => {
+  const drive = { ...spin, gates: spin.gates.map((gate) => ({ ...gate, op: 'BUF' })) };
+  const contact = inputs.indexOf('contact');
+  const fullGrip = fight(drive, drive, () => 0.5, true);
+  const lowGrip = fight({ ...drive, grip: 0.5 }, drive, () => 0.5, true);
+  const displacement = (frames) => Math.abs(frames[5][0].x - frames[0][0].x);
+  assert.ok(displacement(lowGrip.frames) < displacement(fullGrip.frames));
+  assert.equal(fullGrip.frames[5][0].signals[contact], false);
+  assert.ok(fullGrip.frames.some((frame) => frame.every((robot) => robot.signals[contact])));
+  assert.ok(fullGrip.stats.every(({ damage }) => damage > 0));
+  assert.ok(fight(spin, spin, () => 0.5).stats.every(({ damage }) => damage === 0));
+});
+
+test('brief occlusions mask only the directional signals', () => {
+  const drive = { ...spin, gates: spin.gates.map((gate) => ({ ...gate, op: 'BUF' })) };
+  const { frames } = fight(drive, drive, () => 0.5, true);
+  const sensors = (step) => frames[step / 2][0].signals.slice(0, 3);
+  assert.deepEqual(sensors(16), [true, true, true]);
+  assert.deepEqual(sensors(18), [false, false, true]);
+  assert.deepEqual(sensors(22), [false, false, true]);
+  assert.deepEqual(sensors(24), [true, true, true]);
+});
+
+test('amnesia clears the first controller state each tick', () => {
+  const delayed = {
+    ...spin,
+    gates: spin.gates.map((gate, i) => i === 14 ? { ...gate, op: 'DELAY' } : gate),
+  };
+  const normal = fight(delayed, delayed, () => 0.5, true);
+  const amnesia = fight(delayed, delayed, () => 0.5, true, true);
+  assert.equal(normal.frames[1][0].signals.at(-2), true);
+  assert.equal(amnesia.frames[1][0].signals.at(-2), false);
+  assert.equal(amnesia.frames[1][1].signals.at(-2), true);
+});

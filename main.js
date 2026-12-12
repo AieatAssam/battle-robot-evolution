@@ -1,0 +1,135 @@
+import {probe} from './cognition.js'
+import {draw} from './arena.js'
+import {label,valid} from './evolution.js'
+import {inputs,bench,verilog} from './logic.js'
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
+let worker,state,best,frames=[],paused=false,busy=false,index=0,last=0,chosen=14,until=0
+const key='relay-checkpoint-2'
+function download(name,text){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}))
+ a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+function begin(load,initial={},seed){
+ worker?.terminate()
+ worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'})
+ busy=true;frames=[];best=null;state=null;until=0;pause(false)
+ worker.onerror=()=>{$('match').textContent='Simulation failed to start'}
+ worker.onmessage=({data})=>{
+  busy=false
+  if(data.error)return alert(data.error)
+  state=data.state
+  try{localStorage.setItem(key,JSON.stringify(state))}catch{}
+  $('summary').innerHTML=['Round','Matches','Groups'].map((t,i)=>'<div><small>'+t+'</small><b>'+[state.round,state.round*16,4][i]+'</b></div>').join('')
+  $('score').textContent=state.history.at(-1)??'–'
+  $('trend').innerHTML='<polyline fill="none" stroke="#ccf764" stroke-width="2" points="'+state.history.map((v,i)=>[i*5+2,50-(v-40)*.5].join(',')).join(' ')+'"/>'
+  $('branches').innerHTML=state.pools.map((p,i)=>'<span><small>GROUP '+(i+1)+'</small>'+Math.max(...p.map(b=>b.score))+'</span>').join('')
+  $('counts').textContent=state.vault.length+' niches · '+state.transfers+' transfers · '+state.won+'/'+state.tested+' debut wins'
+  $('chips').innerHTML=state.vault.slice(0,8).map(v=>'<span title="Robot '+v.from+' · replacement cost '+v.gain+' points">'+v.part+' +'+v.gain+'</span>').join('')
+  $('fresh').title='Current seed '+state.origin
+  if($('archive').open)showArchive()
+  if(data.memory){
+   $('recall').textContent=data.memory.strong+'/32'
+   $('memoryTrend').innerHTML='<polyline fill="none" stroke="#43dfeb" stroke-width="2" points="'+data.memory.history.map((v,i)=>[i*5+2,49-v*1.4].join(',')).join(' ')+'"/>'
+  }
+  if(data.frames){
+   best=data.best;frames=data.frames;index=0;until=0
+   $('seek').max=frames.length-1
+   $('match').textContent='REPLAY  /  R'+best.round+'  ·  GROUP '+(best.island+1)
+   $('vault').textContent='Round '+best.round+' · '+(best.donor?'Robot '+best.donor.from+' donated '+best.donor.part+' (+'+best.donor.gain+')'+'. ':'No new donation. ')+(best.graft?'Child '+best.child+' inherited '+best.graft.part+' (replay +'+best.graft.delta+')'+' from '+best.graft.from+'.':'Child '+best.child+' used mutation alone.')
+   $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><small>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small></article>').join('')
+   best.bots.forEach((b,i)=>$('bot').options[i].text=label(b))
+   gates();paint()
+  }
+ }
+ worker.postMessage(load?{load}:{initial,seed:seed??crypto.getRandomValues(new Uint32Array(1))[0]})
+}
+function selected(){return best?.bots[$('bot').selectedIndex]}
+function gates(){
+ if(!best)return
+ const report=probe(selected().gates)
+ $('report').textContent=report.cells+' active memory cells · '+report.recall+'/12 recall · '+report.recovery+'/12 reversals'
+ $('probe').replaceChildren(...selected().gates.map((g,i)=>{
+  const el=document.createElement('button');el.textContent=g.op
+  el.onclick=()=>{chosen=i;paint()};return el
+ }))
+}
+function paint(){
+ if(!frames.length)return
+ const pair=frames[index]
+ draw(canvas,pair,best.bots,frames.slice(Math.max(0,index-32),index))
+ $('seek').value=index
+ $('result').hidden=index<frames.length-1
+ $('result').textContent=label(best.bots[best.w])+' wins · '+best.reason
+ pair.forEach((p,j)=>{$('pct'+j).textContent=Math.round(p.energy*100)+'%';$('bar'+j).value=p.energy})
+ const signals=pair[$('bot').selectedIndex].signals
+ const g=selected().gates[chosen],name=n=>inputs[n]??'G'+(n-8)
+ Array.from($('probe').children).forEach((el,j)=>el.className=(signals[j+9]?'on ':'')+(j===chosen?'selected':''))
+ const trace=$('trace').getContext('2d')
+ trace.clearRect(0,0,600,128)
+ const series=frames.slice(Math.max(0,index-59),index+1)
+ ;[0,1,chosen+9,23,24].forEach((pin,row)=>{
+  trace.strokeStyle=row===2?'#ccf764':'#43dfeb'
+  trace.fillStyle='#c3cdd4';trace.font='18px monospace'
+  trace.fillText(['LEFT','RIGHT','G'+(chosen+1),'OUT L','OUT R'][row],2,20+row*25)
+  trace.beginPath()
+  series.forEach((frame,i)=>{
+   const x=600-8.6*(series.length-i), y=21+row*25-15*Number(frame[$('bot').selectedIndex].signals[pin])
+   trace.lineTo(x,y);trace.lineTo(x+8.6,y)
+  })
+  trace.lineWidth=2;trace.stroke()
+ })
+ $('inspect').textContent='G'+(chosen+1)+' · '+g.op+' ('+[g.a,...(['NOT','BUF','DELAY','TOGGLE','RISING','FALLING','PULSE'].includes(g.op)?[]:[g.b]),...(['MAJ','MUX'].includes(g.op)?[g.c??(g.op==='MAJ'?8:g.b)]:[])].map(name).join(', ')+') → '+Number(!!signals[chosen+9])+'   ·   G15 / G16 drive left / right'
+}
+function pause(value){
+ paused=value;$('pause').textContent=value?'▶ Run':'Ⅱ Pause';$('live').textContent=value?'Ⅱ PAUSED':'● RUNNING'
+}
+$('pause').onclick=()=>pause(!paused)
+$('again').onclick=()=>{index=0;until=0;pause(false);paint()}
+$('seek').oninput=e=>{pause(true);index=+e.target.value;until=0;paint()}
+$('bot').onchange=()=>{gates();paint()}
+$('save').onclick=()=>state&&download('relay-'+state.round+'.json',JSON.stringify(state))
+$('load').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return
+ try{if(f.size>1000000)throw Error()
+ const s=JSON.parse(await f.text());if(!valid(s))throw Error();begin(s)}
+ catch{alert('Invalid Relay checkpoint')}finally{e.target.value=''}
+}
+let wasPaused
+$('fresh').onclick=()=>{wasPaused=paused;pause(true);$('setup').showModal()}
+$('cancel').onclick=()=>$('setup').close()
+$('setup').onclose=()=>pause(wasPaused)
+$('params').onsubmit=e=>{
+ e.preventDefault()
+ const {seed,...initial}=Object.fromEntries([...new FormData(e.target)].filter(([,v])=>v!=='').map(([k,v])=>[k,Number(v)]))
+ wasPaused=false;$('setup').close();begin(null,initial,seed)
+}
+$('diagram').onclick=()=>best&&download(label(selected())+'.svg',bench(selected().gates))
+$('hdl').onclick=()=>best&&download(label(selected())+'.v',verilog(selected().gates))
+let saved
+try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+begin(valid(saved)?saved:null)
+setInterval(()=>{
+ if(!busy&&!paused&&!document.hidden){
+  busy=true;worker.postMessage({show:!frames.length||!!until&&performance.now()>until})
+ }
+},250)
+function animate(now){
+ if(!paused&&frames.length&&!until&&now-last>=1000/(15*parseInt($('speed').value))){
+  index=Math.min(index+1,frames.length-1);paint();last=now
+  if(index===frames.length-1)until=now+1500
+ }
+ requestAnimationFrame(animate)
+}
+requestAnimationFrame(animate)
+
+function showArchive(){
+ $('entries').replaceChildren(...state.vault.map(v=>{
+  const row=document.createElement('p')
+  const value=Array.isArray(v.value)?v.value.length+' gates':v.value.toFixed(3)
+  row.textContent='#'+v.from+'  ·  '+v.part+'  '+value+'  ·  +'+v.gain+' points'
+  return row
+ }))
+}
+$('archive').ontoggle=()=>{if(state)showArchive()}

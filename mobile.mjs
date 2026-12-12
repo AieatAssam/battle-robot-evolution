@@ -1,0 +1,37 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ const page=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:360,height:760},deviceScaleFactor:2})
+ const errors=[]
+ page.on('pageerror',e=>errors.push(e.message))
+ await page.context().route('https://relay.test/**',route=>{
+  const path=new URL(route.request().url()).pathname
+  return route.fulfill({path:'dist'+(path==='/'?'/index.html':path)})
+ })
+ await page.goto('https://relay.test/')
+ const tap=s=>page.locator(s).tap()
+ await page.waitForSelector('#probe button')
+ await tap('#pause')
+ await tap('#archive summary')
+ await tap('#probe button:first-child')
+ await page.selectOption('#bot',{index:1})
+ for(const [width,height] of [[320,568],[390,844],[844,390],[768,1024]]){
+  await page.setViewportSize({width,height})
+  assert.equal(await page.evaluate(()=>document.body.scrollWidth),width)
+  await tap('#fresh')
+  assert.ok(await page.locator('#setup').isVisible())
+  await tap('#cancel')
+  console.log('fit',width,height)
+ }
+ await page.setViewportSize({width:390,height:844})
+ await page.evaluate(()=>scrollTo(0,0))
+ await page.screenshot({path:'/private/tmp/relay-phone.png',scale:'css'})
+ for(const id of ['diagram','hdl','save']){
+  const [file]=await Promise.all([page.waitForEvent('download'),tap('#'+id)])
+  assert.equal(await file.failure(),null)
+ }
+ await tap('#again')
+ await page.waitForFunction(()=>+document.querySelector('#seek').value>0)
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}

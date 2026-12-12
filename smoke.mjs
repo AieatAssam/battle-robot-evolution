@@ -1,0 +1,30 @@
+import {chromium} from 'playwright'
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:970}})
+ await page.context().route('https://relay.test/**',route=>{
+ const url=new URL(route.request().url())
+ return route.fulfill({path:'dist'+(url.pathname==='/'?'/index.html':url.pathname)})
+ })
+
+ page.on('pageerror',e=>console.log(e.message))
+ await page.goto('https://relay.test/')
+ await page.waitForSelector('#probe button',{timeout:30000})
+ await page.click('#pause')
+ await page.evaluate(()=>scrollTo(0,0))
+ await page.screenshot({path:'/private/tmp/relay-desktop.png'})
+ await page.click('#fresh')
+ await page.fill('[name=seed]','123')
+ await page.fill('[name=power]','1.25')
+ await page.click('#start')
+ await page.waitForFunction(()=>document.querySelector('#fresh').title.endsWith(' 123') && +document.querySelector('#summary b').textContent>0)
+ await page.click('#pause')
+ console.log(await page.locator('#counts').innerText())
+ await page.setViewportSize({width:390,height:844})
+ console.log('width',await page.evaluate(()=>document.body.scrollWidth))
+ const dl=page.waitForEvent('download')
+ await page.click('#save')
+ const path=await (await dl).path()
+ await page.setInputFiles('#file',path)
+ await page.waitForFunction(()=>document.querySelector('#live').innerText.includes('RUNNING'))
+ }finally{await browser.close()}
