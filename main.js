@@ -16,6 +16,9 @@ function begin(load,initial={},seed){
  worker?.terminate()
  worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'})
  busy=true;frames=[];best=null;state=null;until=0;pause(false)
+ for(const id of ['patterns','fixed','hall','trialWins'])$(id).textContent='–'
+ $('legs').replaceChildren()
+ $('challenge').textContent='Comparing circuits on identical chassis…'
  $('result').hidden=true;$('duel').replaceChildren();$('probe').replaceChildren()
  $('match').textContent='Simulating first battles…'
  $('vault').textContent='Testing survivors and donor traits…'
@@ -39,6 +42,11 @@ function begin(load,initial={},seed){
   $('chips').innerHTML=state.vault.slice(0,8).map(v=>'<span title="Robot '+v.from+' · replacement cost '+v.gain+' points">'+v.part+' +'+v.gain+'</span>').join('')
   $('fresh').title='Current seed '+state.origin
   if($('archive').open)showArchive()
+  $('hall').textContent=state.hall?.length??0
+  if(data.diversity){
+   $('patterns').textContent=data.diversity.distinct
+   $('fixed').textContent=data.diversity.constant
+  }
   if(data.memory){
    $('recall').textContent=data.memory.strong+'/32'
    $('memoryTrend').innerHTML='<polyline fill="none" stroke="#43dfeb" stroke-width="2" points="'+data.memory.history.map((v,i)=>[i*5+2,49-v*1.4].join(',')).join(' ')+'"/>'
@@ -57,6 +65,25 @@ function begin(load,initial={},seed){
   }
   if(data.frames){
    best=data.best;frames=data.frames;index=0;until=0
+   $('trialWins').textContent=best.w===null?'–':best.trialWins+'/6 wins'
+   const tactic=['reverse','clockwise spin','counterclockwise spin','forward'][best.mode]
+   $('challenge').textContent=best.w===null?'Double shutdown. Neither robot reproduced.':
+     'Round '+best.round+' · Child '+best.child+' · '+best.tested+' distinct candidate'+(best.tested===1?'':'s')+' · Fixed tactic · '+tactic+'.'
+   $('legs').replaceChildren()
+   if(best.record){
+    const opponents=['Current',best.round===1?'Other group':'Past', 'Fixed']
+    opponents.forEach((name,j)=>{
+     const row=document.createElement('div')
+     row.textContent=name
+     for(const result of best.record.slice(2*j,2*j+2)){
+      const mark=document.createElement('span')
+      mark.className='leg'+result
+      mark.textContent=result
+      row.append(mark)
+     }
+     $('legs').append(row)
+    })
+   }
    $('seek').max=frames.length-1
    $('match').textContent='REPLAY  /  R'+best.round+'  ·  GROUP '+(best.island+1)
    $('vault').textContent=best.w===null?'Both shut down. Two new founders enter the population.':'Round '+best.round+' · '+(best.donor?'Robot '+best.donor.from+' donated '+best.donor.part+' (+'+best.donor.gain+')'+'. ':'No new donation. ')+(best.graft?'Child '+best.child+' inherited '+best.graft.part+' (replay +'+best.graft.delta+')'+' from '+best.graft.from+'.':'Child '+best.child+' used mutation alone.')

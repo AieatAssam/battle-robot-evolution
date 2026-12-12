@@ -1,0 +1,9 @@
+{"seed":19,"round":0,"distinct":19,"constant":0,"hall":0,"heldOut":{"wins":32,"draws":12,"losses":20},"fixed":{"wins":16,"draws":16,"losses":0}}
+{"seed":19,"round":4,"distinct":20,"constant":0,"hall":0,"heldOut":{"wins":30,"draws":12,"losses":22},"fixed":{"wins":16,"draws":14,"losses":2}}
+{"seed":19,"round":8,"distinct":19,"constant":0,"hall":0,"heldOut":{"wins":34,"draws":13,"losses":17},"fixed":{"wins":17,"draws":8,"losses":7}}
+{"seed":73,"round":0,"distinct":17,"constant":0,"hall":0,"heldOut":{"wins":32,"draws":12,"losses":20},"fixed":{"wins":16,"draws":16,"losses":0}}
+{"seed":73,"round":4,"distinct":19,"constant":0,"hall":0,"heldOut":{"wins":29,"draws":16,"losses":19},"fixed":{"wins":18,"draws":12,"losses":2}}
+{"seed":73,"round":8,"distinct":17,"constant":0,"hall":0,"heldOut":{"wins":44,"draws":8,"losses":12},"fixed":{"wins":22,"draws":10,"losses":0}}
+{"seed":211,"round":0,"distinct":18,"constant":0,"hall":0,"heldOut":{"wins":32,"draws":12,"losses":20},"fixed":{"wins":16,"draws":16,"losses":0}}
+{"seed":211,"round":4,"distinct":20,"constant":0,"hall":0,"heldOut":{"wins":31,"draws":10,"losses":23},"fixed":{"wins":17,"draws":8,"losses":7}}
+{"seed":211,"round":8,"distinct":22,"constant":0,"hall":0,"heldOut":{"wins":28,"draws":15,"losses":21},"fixed":{"wins":18,"draws":14,"losses":0}}

@@ -1,0 +1,51 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {fixedPolicy,rankTrials,compareTrials,remember,selectSibling} from './league.js'
+import {start,random,valid} from './evolution.js'
+import {traits} from './harvest.js'
+import {behavioralKey} from './diversity.js'
+
+function outcome(winner,energy=.1){
+ return {winner,stats:[0,1].map(i=>({energy:i===winner?energy:0}))}
+}
+test('survival takes priority over a cheap one-rival specialist and draws do not count',()=>{
+ const specialist=rankTrials([outcome(0,1),outcome(0),outcome(null)],1)
+ const robust=rankTrials([outcome(0,.01),outcome(1,.01),outcome(1)],20)
+ assert.equal(specialist[0],1)
+ assert.equal(robust[0],2)
+ assert.ok(compareTrials(robust,specialist)>0)
+ assert.ok(compareTrials([2,0,1,-3],[2,0,1,-4])>0)
+})
+test('siblings see equal chassis, seating and encounter seeds for every trial',()=>{
+ const parent=start(73).pools[0][0]
+ const seeds=[]
+ const {tested}=selectSibling(parent,null,[0,1,3].map(fixedPolicy),random({seed:22}),(a,b,seed)=>{
+  for(const k of traits)assert.equal(a[k],b[k])
+  seeds.push(seed)
+  return outcome(null)
+ })
+ assert.ok(tested>1)
+ assert.equal(seeds.length,tested*6)
+ for(let i=0;i<seeds.length;i++)assert.equal(seeds[i],seeds[i%6-i%2])
+})
+test('historical challengers are detached, distinct, bounded and validated',()=>{
+ const s=start(73),hall=s.hall=[]
+ for(let n=1;n<=10;n++){
+  const pools=start(n).pools
+  for(const bot of pools.flat())bot.wins=1
+  remember(hall,pools,n)
+  for(const b of pools.flat())b.gates[0].a=999
+ }
+ assert.equal(hall.length,16)
+ assert.equal(new Set(hall.map(h=>behavioralKey(h.gates))).size,16)
+ assert.ok(valid(s))
+ hall[0].gates[0].a=999
+ assert.ok(!valid(s))
+})
+
+test('reversing seats stops a first-slot advantage from counting as two wins',()=>{
+ const parent=start(2).pools[0][0]
+ const {trialWins,record}=selectSibling(parent,null,[0,1,2].map(fixedPolicy),random({seed:34}),()=>outcome(0))
+ assert.equal(record,'WLWLWL')
+ assert.equal(trialWins,3)
+})

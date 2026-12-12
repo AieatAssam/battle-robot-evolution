@@ -1,0 +1,79 @@
+{
+  "constantSpin @ 1": {
+    "wins": 1,
+    "draws": 0,
+    "losses": 15,
+    "energyCollected": 0.2218931644842825,
+    "bouts": 16
+  },
+  "straight @ 1": {
+    "wins": 11,
+    "draws": 0,
+    "losses": 5,
+    "energyCollected": 3.1518863478599473,
+    "bouts": 16
+  },
+  "reverse @ 1": {
+    "wins": 6,
+    "draws": 4,
+    "losses": 6,
+    "energyCollected": 0,
+    "bouts": 16
+  },
+  "founder @ 1": {
+    "wins": 4,
+    "draws": 4,
+    "losses": 8,
+    "energyCollected": 2.307816122292152,
+    "bouts": 16
+  },
+  "pairedRecall @ 1": {
+    "wins": 6,
+    "draws": 4,
+    "losses": 6,
+    "energyCollected": 2.3966643325106354,
+    "bouts": 16
+  },
+  "constantSpin @ 0.5": {
+    "wins": 0,
+    "draws": 0,
+    "losses": 16,
+    "energyCollected": 0.3361054517236832,
+    "bouts": 16
+  },
+  "straight @ 0.5": {
+    "wins": 11,
+    "draws": 1,
+    "losses": 4,
+    "energyCollected": 3.283326754134422,
+    "bouts": 16
+  },
+  "reverse @ 0.5": {
+    "wins": 8,
+    "draws": 2,
+    "losses": 6,
+    "energyCollected": 0,
+    "bouts": 16
+  },
+  "founder @ 0.5": {
+    "wins": 2,
+    "draws": 8,
+    "losses": 6,
+    "energyCollected": 2.4712276709409595,
+    "bouts": 16
+  },
+  "pairedRecall @ 0.5": {
+    "wins": 5,
+    "draws": 7,
+    "losses": 4,
+    "energyCollected": 2.904388354349497,
+    "bouts": 16
+  },
+  "lowPowerSpin vs fullPower": {
+    "wins": 15,
+    "draws": 0,
+    "losses": 1,
+    "energyCollected": 0.8474658968574404,
+    "bouts": 16
+  }
+}

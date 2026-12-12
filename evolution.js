@@ -1,6 +1,7 @@
-import {debut,transplant,sampleArchive,validEvidence} from './evidence.js'
+import {remember,selectSibling,fixedPolicy,packageCount} from './league.js'
+import {debut,sampleArchive,validEvidence} from './evidence.js'
 import {makeCircuit,mutateCircuit,ops} from './logic.js'
-import {probe,variant} from './cognition.js'
+import {probe} from './cognition.js'
 import {fight} from './sim.js'
 import {traits,parts,harvest,apply,cone} from './harvest.js'
 export const names=['Kite','Lynx','Pike','Rook','Volt','Moth','Ibex','Wasp']
@@ -44,11 +45,11 @@ export function valid(s){
  const patch=v=>uint(v.from)&&parts.includes(v.part)&&(traits.includes(v.part)?
   Number.isFinite(v.value)&&v.value>=.5&&v.value<=1.5:
   Array.isArray(v.value)&&v.value.length>0&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))&&new Set(v.value.map(([i])=>i)).size===v.value.length)
- try{return s.version===2&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=32))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=72&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&s.pools.length===4&&s.pools.every(p=>p.length===8&&p.every(b=>(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&uint(b.id)&&uint(b.family)&&b.family<8&&uint(b.wins)&&Number.isFinite(b.score)&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)))}catch{return false}
+ try{return s.version===2&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=32))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=72&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&s.pools.length===4&&s.pools.every(p=>p.length===8&&p.every(b=>(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&uint(b.id)&&uint(b.family)&&b.family<8&&uint(b.wins)&&Number.isFinite(b.score)&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)))}catch{return false}
 }
 export function metrics(b,t){
  const live=cone(b.gates,14,cone(b.gates,15))
- const cost=Math.round(20*b.mass+30*b.power+25*b.capacity+15*b.grip+12*b.armour+6*b.insulation+live.size)
+ const cost=Math.round(20*b.mass+30*b.power+25*b.capacity+15*b.grip+12*b.armour+6*b.insulation+live.size+packageCount(b.gates))
  const thrift=1/(1+t.used/6)
  const logic=probe(b.gates).score
  return {cost,logic,merit:Math.round(40*t.control+20*thrift+20*logic+20*(1-t.damage)-cost/7)}
@@ -61,6 +62,9 @@ export function survival(outcome,i){
 export function advance(s,onGroup){
  const rng=random(s), pick=a=>a[Math.floor(rng()*a.length)]
  let best
+ s.hall??=[]
+ // Every group draws from the same pre-round population.
+ const current=s.pools.map(p=>p.map(b=>b.gates))
  s.round++
  for(const [island,p] of s.pools.entries()){
   for(let i=7;i>0;i--){const j=Math.floor(rng()*(i+1));[p[i],p[j]]=[p[j],p[i]]}
@@ -108,36 +112,22 @@ export function advance(s,onGroup){
    const k=pick(traits)
    child[k]=Math.max(.5,Math.min(1.5,child[k]+(rng()-.5)*.34))
    child.inherited=false
-   // Local tournament among siblings. Each shares one chassis and the same
-   // donated module. Carry an unmutated circuit as a control.
-   const brood=[child,...Array.from({length:5},()=>({...child,gates:variant(a.gates,rng)}))]
-   for(const b of brood)if(graft)transplant(b,graft)
-   const challenger=s.pools[(island+1)%4][Math.floor(rng()*8)]
-   const trialSeed=Math.floor(rng()*4294967296)
-   const candidates=brood.slice(1).sort((x,y)=>probe(y.gates).score-probe(x.gates).score)
-   const finalists=[child,candidates[0],pick(candidates.slice(1))]
-   let high=-Infinity,selected
-   const scores=new Map()
-   for(const b of finalists){
-    const key=JSON.stringify(b.gates)
-    if(scores.has(key))continue
-    const duel=fight(b,challenger,random({seed:trialSeed}))
-    // A surviving sibling always outranks a failed one. If none
-    // survive this separate trial, compare endurance before failure.
-    const score=survival(duel,0)
-    scores.set(key,score)
-    if(score>high||score===high&&rng()<.5){high=score;selected=b}
-   }
+   const mode=(s.round+island+i/2)%4
+   const currentRival=pick(current[(island+1)%4])
+   const past=s.hall.length?pick(s.hall).gates:pick(current[(island+2)%4])
+   const {selected,trialWins,record,tested}=selectSibling(child,graft,
+    [currentRival,past,fixedPolicy(mode)],rng,(left,right,seed)=>fight(left,right,random({seed})))
    if(selected.controlCopy){
     selected.inherited=true
     s.transfers++
    }else graft=undefined
    p[i+1-w]=selected
    const rank=a.score+Math.min(10,a.wins)*3
-   if(!best||rank>best.rank)best={rank,bots,seed,stats,reason,w,m,island,donor,graft,child:child.id,round:s.round}
+   if(!best||rank>best.rank)best={rank,bots,seed,stats,reason,w,m,island,trialWins,record,tested,mode,donor,graft,child:child.id,round:s.round}
   }
   onGroup?.(island+1,best)
  }
+ remember(s.hall,s.pools,s.round)
  if(s.round%5===0){
   const elites=s.pools.map(p=>p.reduce((a,b)=>a.wins>b.wins?a:b))
   s.pools.forEach((p,i)=>p[p.indexOf(elites[i])]=elites[(i+1)%4])

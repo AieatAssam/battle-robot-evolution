@@ -13,6 +13,10 @@ try{
  const tap=s=>page.locator(s).tap()
  await page.waitForSelector('#probe button')
  await tap('#pause')
+ if(await page.locator('#legs span').count()){
+  assert.equal(await page.locator('#legs span').count(),6)
+  assert.equal(await page.locator('#trialWins').innerText(),(await page.locator('.legW').count())+'/6 wins')
+ }
  await tap('#archive summary')
  await tap('#probe button:first-child')
  await page.selectOption('#bot',{index:1})

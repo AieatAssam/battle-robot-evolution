@@ -1,3 +1,6 @@
+import {behavioralKey} from './diversity.js'
+import {fixedPolicy} from './league.js'
+const constants=new Set([0,1,2,3].map(i=>behavioralKey(fixedPolicy(i))))
 import {probe} from './cognition.js'
 import {init} from './sim.js'
 import {advance,replay,start,valid} from './evolution.js'
@@ -15,9 +18,11 @@ self.onmessage=async({data})=>{
   if(data.first&&group===1)postMessage({preview:true,best:leader,frames:replay(leader)})
   postMessage({progress:group})
  })
+ const keys=state.pools.flat().map(b=>behavioralKey(b.gates))
+ const diversity={distinct:new Set(keys).size,constant:keys.filter(k=>constants.has(k)).length}
  const strong=state.pools.flat().filter(b=>probe(b.gates).recall>6).length
  state.recallHistory??=[]
  state.recallHistory.push(strong)
  if(state.recallHistory.length>60)state.recallHistory.shift()
- postMessage({memory:{strong,history:state.recallHistory},state,best,frames:data.show&&!data.first?replay(best):null})
+ postMessage({diversity,memory:{strong,history:state.recallHistory},state,best,frames:data.show&&!data.first?replay(best):null})
 }

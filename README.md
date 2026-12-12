@@ -1,6 +1,6 @@
 # Relay · Battle Robot Evolution
 
-[Open the lab](https://aieatassam.github.io/battle-robot-evolution/) · [Experiment data](experiments/charging.jsonl) · [Developer handoff](handoff.md)
+[Open the lab](https://aieatassam.github.io/battle-robot-evolution/) · [Experiment data](experiments/league.jsonl) · [Developer handoff](handoff.md)
 
 Can a circuit remember which way to turn when its sensors go dark? Watch 32 simulated sumo robots compete, pause a replay and inspect the signals that drove each wheel. Everything runs in your browser. No API keys or accounts required.
 
@@ -9,18 +9,38 @@ Can a circuit remember which way to turn when its sensors go dark? Watch 32 simu
 ## Try an experiment
 
 1. Choose **New run** and enter seed 19. Set all six traits to 1 to start with equivalent chassis, or leave fields blank for variation.
-2. Watch the directional memory chart. Every second, the robots lose both direction signals for six simulation ticks.
+2. Watch the directional memory chart. Every second, the robots lose both direction signals for three to nine simulation ticks.
 3. Pause, scrub the replay and select a gate in **Logic probe**. The trace compares sampled inputs, the selected gate and both wheel commands. The schematic and Verilog exports document the digital model.
 4. Inspect the gene archive. A positive value estimates how much worse a defeated robot did when one of its traits was replaced with its rival's equivalent.
 5. Save a JSON checkpoint before starting another run. Autosave is local to this browser.
 
-Four groups evolve in a web worker. Winners survive, while a tournament among their offspring decides who takes each vacated slot. Siblings compete against the same outside challenger. Some mutations introduce paired registers. A directional memory probe nominates a candidate for sibling trials. Only survival determines a battle winner. Every fifth round, survivors with the longest streaks migrate. Rapier handles collisions and wheel impulses. Motors and batteries use simplified models.
+Four groups evolve in a web worker. Winners survive, while a tournament among their offspring decides who takes each vacated slot. Siblings face the same three controllers on matched chassis, from both starting positions. Some mutations introduce paired registers. A directional memory probe nominates a candidate for sibling trials. Only survival determines a battle winner. Every fifth round, survivors with the longest streaks migrate. Rapier handles collisions and wheel impulses. Motors and batteries use simplified models.
 
 ## Survival rules
 
-A circular wall holds the entire chassis inside the arena. There is no time limit. A battery reaching zero or structural failure ends a life. If both shut down together, two unrelated founders replace them. A surviving parent gets one offspring slot. Its sibling trials use separate simulation copies. If none survive those trials, the longest-lived design is selected for the slot. Cost and control affect which replay is featured.
+A circular wall holds the entire chassis inside the arena. There is no time limit. A battery reaching zero or structural failure ends a life. If both shut down together, two unrelated founders replace them. A surviving parent gets one offspring slot. Its sibling trials use separate simulation copies. Only trial wins count towards the primary selection criterion. Cost and control affect which replay is featured.
 
 Steady contact causes no wear. New impacts above a compliance threshold dissipate energy based on relative normal speed and effective mass. Armour trades added mass for reduced hull loss. Hull damage reduces available torque. Every four simulated seconds an abstract arena surge temporarily reduces drive and drains charge. Insulation shortens that disruption. These are simplified game models with no measured material calibration.
+
+## Testing strategies against shortcuts
+
+The sibling tournament follows the historical opponent idea in [Rosin and Belew](https://pubmed.ncbi.nlm.nih.gov/10021751/). Each generation uses a frozen copy of the starting groups. A current rival, a past survivor and a rotating fixed policy each play both starting positions. Before the archive has entries, a second current rival fills in. Up to 16 distinct historical controllers are kept. These copies can never enter the population as parents.
+
+For every brood, 14 sensor histories identify circuits that send identical wheel commands. At most three distinct candidates compete, including the inherited design. Matching equipment and starting conditions isolate circuit effects. A double shutdown earns neither side a win. Ties use the worst remaining-charge margin, then total margin, then fewer IC packages. No behavior is banned simply for being easy to describe.
+
+Starting distances and sensor outages vary across battles. Larger batteries add mass. Damage lowers delivered torque without directly lowering commanded current. In the [fixed-policy audit](experiments/audit-after.json), a half-power spinner won 15/16 against full-power founders but 0/16 with both sides at half power. The [previous audit](experiments/audit-before.json) used the earlier physics. Low drive power remains a valid source of endurance and matched tests limit its influence on circuit selection.
+
+### Eight-round comparison
+
+Three populations (seeds 19, 73 and 211) ran for eight rounds each. The longest-streak survivor in each group played eight held-out founders with distinct response signatures, plus four constant policies, from both positions on standard chassis. All selection conditions used the same updated physics.
+
+| Selection | Held-out W / D / L | Fixed W / D / L | Mean distinct responses per 32 |
+| --- | --- | --- | ---: |
+| [Previous selection](experiments/league-control.jsonl) | 106 / 36 / 50 | 57 / 32 / 7 | 19.3 |
+| [Three trials](experiments/league-single.jsonl) | 104 / 32 / 56 | 54 / 36 / 6 | 23.7 |
+| [Six paired trials](experiments/league.jsonl) | 111 / 28 / 53 | 60 / 24 / 12 | 27.3 |
+
+The most consistent change was a wider range of responses. Paired trials had more wins and more losses than the previous selector. In particular, fixed-policy losses increased. This is a small development comparison with correlated encounters, not a guarantee of higher intelligence. Run `node audit.mjs` for the current fixed-policy audit and `node generalization.mjs` for the paired selector. The previous-selection control used evolution.js from f97d4bf with the updated simulator.
 
 ## Energy and donor experiments
 
@@ -28,7 +48,7 @@ The centre pad starts with 8 units per battle. Its 2.5 units per second are shar
 
 **Did the donor help?** reports a matched experiment on the first competitive battle of each transfer recipient. The second simulation restores exactly the overwritten parameters or circuit gates. It keeps the same mutations, rival and initial positions. Only the real fight affects survival. For archive draws, two sampled donors compete on the past effect of their trait class, with a small prior and a 25% exploration branch. This evidence is specific to the tested descendants.
 
-Run `node ecology.mjs 19 6` to repeat [six rounds](experiments/charging.jsonl). Across 57 debut comparisons, 9 helped win, 3 cost a win and 45 preserved win status. Six of 32 circuits responded to the charging input in a synthetic paired sequence at round six. The featured circuit won two of eight standardized trials in that round. A half-power spinner won seven of eight against full-power founders, down from eight in the [pre-pad run](experiments/pre-pad.jsonl). Saving energy remains a strong strategy. This small test does not establish general gains in intelligence. The featured circuit is tested on a standard chassis. The spinner test intentionally changes power.
+The earlier `node ecology.mjs 19 6` run covered [six rounds](experiments/charging.jsonl). Across 57 debut comparisons, 9 helped win, 3 cost a win and 45 preserved win status. Six of 32 circuits responded to the charging input in a synthetic paired sequence at round six. The featured circuit won two of eight standardized trials in that round. A half-power spinner won seven of eight against full-power founders, down from eight in the [pre-pad run](experiments/pre-pad.jsonl). Saving energy remains a strong strategy. This small test does not establish general gains in intelligence. The featured circuit is tested on a standard chassis. The spinner test intentionally changes power.
 
 ## Does memory help? Historical experiment
 

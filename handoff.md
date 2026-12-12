@@ -31,3 +31,9 @@ Rules supersede the historical experiment results. No ring-outs or timeout decis
 ## Shared power and paired donor trials
 
 energy.js conserves a finite shared reserve. Charging status replaces the former slow clock cue on signal 7 (J1 pin 10). Tick remains independent. Old circuits still load but may behave differently. evidence.js keeps a minimal undo patch for one competitive debut, so old saves without patches contribute to ordinary debut wins only. The paired replay never changes survival or advances the population RNG. Only real changes count as transfers. See experiments/charging.jsonl and node ecology.mjs 19 6. Energy thrift still dominates many matches. Compare matched-power controllers across more seeds before retuning. The first replay comes from the first finished group, then full-round leaders are featured. Save and autosave only contain completed rounds.
+
+## Paired selection
+
+league.js runs three matched-chassis opponent pairs, preserving the winner-only reproduction rule. diversity.js deduplicates candidate motor responses before and after inheritance. The hall array is optional in v2 saves and stores up to 16 detached snapshots. Worker metrics describe completed rounds. The sibling record belongs to the featured replay. The tests include seat bias, distinctness, stale archive validation and early stopping on repeated mutations. Battery capacity adds mass, and grip, damage and sensor occlusions changed since the historical benchmarks.
+
+Run node audit.mjs and node generalization.mjs. See README for controls. The league-control run swapped only evolution.js for f97d4bf. The single-leg run alternated sides across the three opponents, one bout apiece. The paired version increased diversity but also lost more often against constants. Next run a fresh, larger panel with previously unseen seeds and compare win, draw and loss counts separately. Avoid tuning against the reported panel.

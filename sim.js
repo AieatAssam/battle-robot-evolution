@@ -62,7 +62,7 @@ function energy(robot) {
   return robot.battery / (robot.genome.capacity * 12);
 }
 
-function update(robot, dx, dy, distance, step, contact) {
+function update(robot, dx, dy, distance, step, contact, blindStart, blindLength) {
   const { body, genome, memory } = robot;
   const { x, y } = body.translation();
   const angle = body.rotation();
@@ -71,7 +71,7 @@ function update(robot, dx, dy, distance, step, contact) {
   const ahead = cos * dx + sin * dy;
   const side = cos * dy - sin * dx;
   const sensorPhase = step % 30;
-  const occluded = sensorPhase >= 18 && sensorPhase < 24;
+  const occluded = sensorPhase >= blindStart && sensorPhase < blindStart+blindLength;
   const detected = !occluded && ahead > -0.2 && distance < 6;
   const edge = (offset) =>
     Math.hypot(x + 0.9 * cos - offset * sin, y + 0.9 * sin + offset * cos) >
@@ -93,8 +93,9 @@ function update(robot, dx, dy, distance, step, contact) {
 
   if(step>0&&step%120===0)robot.fault=interference(genome.insulation)
   else robot.fault=Math.max(0,robot.fault-1)
-  const voltage = Math.min(1, energy(robot) / 0.13) *
-    (1-Math.min(1,robot.wear)*.65) * (robot.fault ? .25 : 1);
+  const voltage = Math.min(1, energy(robot) / 0.13) * (robot.fault ? .25 : 1)
+  // Lost motor efficiency reduces delivered torque, not commanded current.
+  const efficiency = 1-Math.min(1,robot.wear)*.65
   const velocity = body.linvel();
   const advance = velocity.x * cos + velocity.y * sin;
   const slide = velocity.y * cos - velocity.x * sin;
@@ -107,7 +108,7 @@ function update(robot, dx, dy, distance, step, contact) {
     const speed = advance - offset * spin;
     const slip = command * voltage - speed / MAX_WHEEL_SPEED;
     const force = stallForce * Math.max(-1, Math.min(1, slip));
-    const forward = force * STEP;
+    const forward = force * STEP * efficiency;
     const traction = Math.min(1, gripImpulse / (Math.hypot(forward, lateral) || 1));
     return {
       offset, forward, traction,
@@ -175,8 +176,11 @@ export function fight(a, b, rng, record = false, amnesia = false) {
   try {
 
     const heading = rng() * 2 * Math.PI;
-    const x = Math.cos(heading) * 2;
-    const y = Math.sin(heading) * 2;
+    const radius=1.65+.70*rng()
+    const x = Math.cos(heading)*radius
+    const y = Math.sin(heading)*radius
+    const blindStart=13+Math.floor(10*rng())
+    const blindLength=3+Math.floor(7*rng())
     const offset = () => (rng() - 0.5) * 0.8;
     const robots = [
       createRobot(world, a, -x, -y, heading + offset()),
@@ -197,8 +201,8 @@ export function fight(a, b, rng, record = false, amnesia = false) {
       const dy = q.y - p.y;
       const distance = Math.hypot(dx, dy);
       if (amnesia) first.memory.length = 0;
-      update(first, dx, dy, distance, step, contact);
-      update(second, -dx, -dy, distance, step, contact);
+      update(first, dx, dy, distance, step, contact, blindStart, blindLength);
+      update(second, -dx, -dy, distance, step, contact, blindStart, blindLength);
       if (reserve > 0 || first.charging || second.charging) reserve = charge(robots, reserve);
       if (record && step % 2 === 0) frames.push(snapshot(robots, reserve));
 
