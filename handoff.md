@@ -27,3 +27,7 @@ lower.js compiles all gates into NANDs and D flip-flops. sim.js uses the compile
 ## Survival update
 
 Rules supersede the historical experiment results. No ring-outs or timeout decisions. See damage.js and sim.js. The fixed radial constraint preserves tangential velocity. Only a new closing impact above threshold can harm the hull. Armour and insulation are inherited and harvestable. Arena interference is a fictional status effect, independent of the LED board. A double shutdown seeds two unrelated founders. Donor ablations compare survival duration. Streaks choose migration. upgrade() supplies missing protection traits to legacy checkpoints. Historical ranking and donor values use the earlier scoring scale. Start a new run for comparable data.
+
+## Shared power and paired donor trials
+
+energy.js conserves a finite shared reserve. Charging status replaces the former slow clock cue on signal 7 (J1 pin 10). Tick remains independent. Old circuits still load but may behave differently. evidence.js keeps a minimal undo patch for one competitive debut, so old saves without patches contribute to ordinary debut wins only. The paired replay never changes survival or advances the population RNG. Only real changes count as transfers. See experiments/charging.jsonl and node ecology.mjs 19 6. Energy thrift still dominates many matches. Compare matched-power controllers across more seeds before retuning. The first replay comes from the first finished group, then full-round leaders are featured. Save and autosave only contain completed rounds.

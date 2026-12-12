@@ -3,6 +3,7 @@ import {cone} from './harvest.js';
 import R from '@dimforge/rapier2d-compat';
 import {compile} from './lower.js'
 import { inputs } from './logic.js';
+import { PAD_RESERVE, transferEnergy } from './energy.js';
 
 const ARENA_RADIUS = 5;
 const ROBOT_RADIUS = 0.55;
@@ -53,6 +54,7 @@ function createRobot(world, genome, x, y, angle) {
   return {
     genome, body, collider, mass:totalMass(genome), fault:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
     live: [...cone(genome.gates,14,cone(genome.gates,15))], memory: [], signals: [], wear: 0, switches: 0, control: 0,
+    received: 0, charging: false,
   };
 }
 
@@ -79,7 +81,7 @@ function update(robot, dx, dy, distance, step, contact) {
   const signals = robot.evaluate([
     detected && side >= -0.25, detected && side <= 0.25,
     distance < 4.25, edge(0.47), edge(-0.47), energy(robot) < 0.25,
-    contact, step % 30 < 15, true,
+    contact, robot.charging, true,
   ], memory);
   if (step > 0) {
     for (const slot of robot.live) {
@@ -114,7 +116,10 @@ function update(robot, dx, dy, distance, step, contact) {
     };
   });
   // Electrical interference dissipates power even as the drive loses torque.
-  const requested = STEP * (0.24 + wheels[0].load + wheels[1].load + (robot.fault ? 1.25 : 0));
+  // Tracked turns scrub laterally across the contact patch. Only the
+  // differential portion of tread speed contributes to this loss.
+  const scrub = Math.abs(spin)*HALF_TRACK*robot.mass*genome.grip*.13
+  const requested = STEP * (0.24 + scrub + wheels[0].load + wheels[1].load + (robot.fault ? 1.25 : 0));
   const burned = Math.min(robot.battery, requested);
   robot.battery -= burned;
   robot.used += burned;
@@ -129,12 +134,29 @@ function update(robot, dx, dy, distance, step, contact) {
   robot.control += Math.max(0, 1 - Math.hypot(x, y) / ARENA_RADIUS);
 }
 
-function snapshot(robots) {
+function charge(robots, reserve) {
+  const transfer = transferEnergy(reserve, STEP, robots.map((robot) => ({
+    ...robot.body.translation(),
+    battery: robot.battery,
+    capacity: robot.genome.capacity * 12,
+    wear: robot.wear,
+  })));
+  robots.forEach((robot, i) => {
+    const received = transfer.received[i];
+    robot.battery += received;
+    robot.received += received;
+    robot.charging = received > 0;
+  });
+  return transfer.reserve;
+}
+
+function snapshot(robots, reserve) {
   return robots.map((robot) => ({
     ...robot.body.translation(),
     angle: robot.body.rotation(),
     energy: energy(robot), integrity:Math.max(0,1-robot.wear), fault:robot.fault>0,
-    signals: robot.signals.slice(),
+    reserve: reserve / PAD_RESERVE, charging: robot.charging,
+    signals: robot.signals.slice(), received:robot.received,
   }));
 }
 
@@ -165,7 +187,8 @@ export function fight(a, b, rng, record = false, amnesia = false) {
     let reason;
     let elapsed = 0;
     let contact = false;
-    // Positive idle draw guarantees termination even when both robots are stuck.
+    let reserve = PAD_RESERVE;
+    // Positive idle draw and a finite reserve guarantee termination.
     for (let step = 0; ; step++) {
       const [first, second] = robots;
       const p = first.body.translation();
@@ -176,7 +199,8 @@ export function fight(a, b, rng, record = false, amnesia = false) {
       if (amnesia) first.memory.length = 0;
       update(first, dx, dy, distance, step, contact);
       update(second, -dx, -dy, distance, step, contact);
-      if (record && step % 2 === 0) frames.push(snapshot(robots));
+      if (reserve > 0 || first.charging || second.charging) reserve = charge(robots, reserve);
+      if (record && step % 2 === 0) frames.push(snapshot(robots, reserve));
 
       const v=first.body.linvel(),u=second.body.linvel()
       const closing=((v.x-u.x)*dx+(v.y-u.y)*dy)/Math.max(1e-6,distance)
@@ -199,15 +223,16 @@ export function fight(a, b, rng, record = false, amnesia = false) {
         break
       }
     }
-    if (record) frames.push(snapshot(robots));
+    if (record) frames.push(snapshot(robots, reserve));
     const stats = robots.map((robot) => ({
       energy: energy(robot),
       damage: Math.min(1, robot.wear),
       activity: robot.switches / Math.max(1, (elapsed - 1) * robot.live.length),
       control: robot.control / elapsed,
       used: robot.used,
+      received: robot.received,
     }));
-    return { winner, reason, stats, frames, elapsed };
+    return { winner, reason, stats, frames, elapsed, reserve };
   } finally {
     world.free();
   }

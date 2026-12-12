@@ -8,10 +8,10 @@ export function probe(gates){
  const live=cone(gates,14,cone(gates,15))
  const cells=[...live].filter(i=>registers.has(gates[i].op)).length
  let recall=0,recovery=0,edge=0,tracking=0
- for(const side of [0,1])for(const gap of [2,5,7])for(const clock of [false,true]){
+ for(const side of [0,1])for(const gap of [2,5,7])for(const charging of [false,true]){
   const memory=[]
   function step(cue,rim=false){
-   const s=tickCircuit(gates,[cue===0,cue===1,true,rim,rim,false,false,clock,true],memory)
+   const s=tickCircuit(gates,[cue===0,cue===1,true,rim,rim,false,false,charging,true],memory)
    return Number(s[23])*2+Number(s[24])
   }
   const turn=side+1
@@ -33,7 +33,14 @@ export function probe(gates){
 // motif on homologous signal paths, preserving the rest of the evolved graph.
 export function variant(parent,rng){
  const gates=structuredClone(parent)
- if(rng()<.25){
+ const draw=rng()
+ if(draw<.12){
+  // A gate may select an existing drive input and an alternate
+  // source while power flows. Outputs still reference only earlier wires.
+  const i=rng()<.5?14:15
+  const g=gates[i]
+  gates[i]={op:'MUX',a:7,b:Math.floor(rng()*(9+i)),c:rng()<.5?g.a:g.b}
+ }else if(draw<.37){
   const i=[2,5,7,9,11][Math.floor(rng()*5)]
   const op=['SET_RESET','SAMPLE','DELAY','LATCH'][Math.floor(rng()*4)]
   const offset=rng()<.8?0:1

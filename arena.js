@@ -292,6 +292,55 @@ function drawBot(g, bot, trait, color, dark, index, position) {
   g.restore()
 }
 
+function drawChargingPad(g, pair) {
+  const radius = 1.4 * SCALE
+  const reserve = clamp(pair?.[0]?.reserve ?? 0, 0, 1)
+  const charging = pair?.some(bot => bot?.charging)
+  const active = reserve > 0.005
+  const glow = charging && active
+  const teal = glow ? '#62e8d2' : active ? '#4ba99f' : '#687779'
+
+  // The pad sits beneath the robots, so it reads as part of the arena floor.
+  g.save()
+  g.globalAlpha = active ? .78 : .42
+  g.beginPath(); g.arc(CX, CY, radius, 0, Math.PI * 2)
+  g.fillStyle = 'rgba(7, 20, 22, .36)'; g.fill()
+  g.strokeStyle = 'rgba(102, 151, 148, .42)'; g.lineWidth = 2; g.stroke()
+  // Fine concentric coil traces.
+  for (let i = 0; i < 4; i++) {
+    g.beginPath(); g.arc(CX, CY, 28 + i * 18, 0, Math.PI * 2)
+    g.strokeStyle = `rgba(78, 190, 177, ${glow ? .30 : .19})`
+    g.lineWidth = 2; g.stroke()
+  }
+  g.beginPath(); g.arc(CX, CY, 12, 0, Math.PI * 2)
+  g.strokeStyle = 'rgba(101, 206, 192, .26)'; g.lineWidth = 2; g.stroke()
+
+  // Segmented reserve gauge follows the pad's outer rim.
+  const segments = 36
+  const start = -Math.PI / 2
+  for (let i = 0; i < segments; i++) {
+    const a0 = start + i * Math.PI * 2 / segments
+    const a1 = a0 + Math.PI * 2 / segments - .035
+    g.beginPath(); g.arc(CX, CY, radius - 7, a0, a1)
+    g.strokeStyle = i < Math.ceil(reserve * segments) ? teal : 'rgba(142, 161, 158, .22)'
+    g.globalAlpha = i < Math.ceil(reserve * segments) ? (glow ? .9 : .68) : (active ? .55 : .7)
+    g.lineWidth = 3; g.stroke()
+  }
+  g.globalAlpha = 1
+
+  // Compact readout sits outside the ring and remains legible over the floor.
+  const labelX = CX + radius + 19
+  const labelY = CY - 9
+  g.fillStyle = 'rgba(9, 18, 20, .76)'
+  g.beginPath(); g.roundRect(labelX - 5, labelY - 19, 75, 39, 5); g.fill()
+  g.fillStyle = active ? '#d0eee7' : '#aab4b2'
+  g.font = '700 16px monospace'; g.textAlign = 'left'; g.textBaseline = 'middle'
+  g.fillText(`${Math.round(reserve * 100)}%`, labelX + 2, labelY - 3)
+  g.font = '600 10px monospace'
+  g.fillText('RESERVE', labelX + 2, labelY + 11)
+  g.restore()
+}
+
 export function draw(canvas, pair, bots, trails) {
   const g = canvas.getContext('2d')
   if (!background) background = makeBackground()
@@ -311,6 +360,7 @@ export function draw(canvas, pair, bots, trails) {
     })
     g.globalAlpha = 1
   }
+  drawChargingPad(g, pair)
   const colors = [['#43dfeb', '#117e8a'], ['#ff885a', '#a7442d']]
   const previous = trails?.at(-1)
   pair?.forEach((bot, i) => {

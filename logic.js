@@ -1,6 +1,6 @@
 // Boolean logic primitives for the virtual sumo robot. Signal indices 0..8
 // are the named inputs; gate i writes signal 9+i.
-export const inputs = ['left', 'right', 'near', 'edgeL', 'edgeR', 'low', 'contact', 'clock', 'true'];
+export const inputs = ['left', 'right', 'near', 'edgeL', 'edgeR', 'low', 'contact', 'charging', 'true'];
 
 export const ops = [
   'AND', 'OR', 'XOR', 'NAND', 'NOR', 'XNOR', 'NOT', 'BUF',

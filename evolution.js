@@ -1,3 +1,4 @@
+import {debut,transplant,sampleArchive,validEvidence} from './evidence.js'
 import {makeCircuit,mutateCircuit,ops} from './logic.js'
 import {probe,variant} from './cognition.js'
 import {fight} from './sim.js'
@@ -40,7 +41,10 @@ export function start(seed,initial={}){
 export function valid(s){
  const uint=n=>Number.isSafeInteger(n)&&n>=0&&n<=4294967295
  const gate=(g,i)=>ops.includes(g.op)&&[g.a,g.b].every(n=>uint(n)&&n<9+i)&&(g.c===undefined||uint(g.c)&&g.c<9+i)
- try{return s.version===2&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=32))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=72&&s.vault.every(v=>uint(v.from)&&parts.includes(v.part)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string'&&(traits.includes(v.part)?Number.isFinite(v.value)&&v.value>=.5&&v.value<=1.5:Array.isArray(v.value)&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))))&&s.pools.length===4&&s.pools.every(p=>p.length===8&&p.every(b=>uint(b.id)&&uint(b.family)&&b.family<8&&uint(b.wins)&&Number.isFinite(b.score)&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)))}catch{return false}
+ const patch=v=>uint(v.from)&&parts.includes(v.part)&&(traits.includes(v.part)?
+  Number.isFinite(v.value)&&v.value>=.5&&v.value<=1.5:
+  Array.isArray(v.value)&&v.value.length>0&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))&&new Set(v.value.map(([i])=>i)).size===v.value.length)
+ try{return s.version===2&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=32))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=72&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&s.pools.length===4&&s.pools.every(p=>p.length===8&&p.every(b=>(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&uint(b.id)&&uint(b.family)&&b.family<8&&uint(b.wins)&&Number.isFinite(b.score)&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)))}catch{return false}
 }
 export function metrics(b,t){
  const live=cone(b.gates,14,cone(b.gates,15))
@@ -50,11 +54,11 @@ export function metrics(b,t){
  return {cost,logic,merit:Math.round(40*t.control+20*thrift+20*logic+20*(1-t.damage)-cost/7)}
 }
 // A loss is measured in ticks survived. A winner always ranks above a loss.
-// The 0.24 idle draw and maximum 18 units bound a life to 2251 ticks.
+// The 0.24 idle draw and maximum 18 + 6.8 received units bound a life to 3101 ticks.
 export function survival(outcome,i){
- return outcome.winner===i ? 3000+Math.round(1000*outcome.stats[i].energy) : outcome.elapsed
+ return outcome.winner===i ? 4096+Math.round(1000*outcome.stats[i].energy) : outcome.elapsed
 }
-export function advance(s){
+export function advance(s,onGroup){
  const rng=random(s), pick=a=>a[Math.floor(rng()*a.length)]
  let best
  s.round++
@@ -66,8 +70,12 @@ export function advance(s){
    const {winner:w,stats,reason}=outcome
    const m=bots.map((b,j)=>metrics(b,stats[j]))
    const a=bots[w],l=bots[1-w],t=stats[1-w]
-   for(const bot of bots){
-    if(bot.inherited&&bot.wins===0){s.tested++;if(bot===a)s.won++}
+   for(const [j,bot] of bots.entries()){
+    debut(s,bot,j===w,control=>{
+     const pair=bots.slice()
+     pair[j]=control
+     return fight(...pair,random({seed})).winner===j
+    })
    }
    if(w===null){
     p[i]=founder(s,rng,Math.floor(rng()*8))
@@ -84,28 +92,26 @@ export function advance(s){
     return survival(result,j)
    }
    const donor=harvest(a,l,t,s.vault,bot=>trial(1-w,bot))
-   const candidate=donor??(s.vault.length&&rng()<.35?pick(s.vault):null)
+   const candidate=donor??(s.vault.length&&rng()<.35?sampleArchive(s,pick,rng):null)
    let graft
    if(candidate){
     const hybrid=apply(structuredClone(a),candidate)
     const delta=trial(w,hybrid)-survival(outcome,w)
     if(delta>=0&&JSON.stringify(hybrid)!==JSON.stringify(a)){
-     graft={...candidate,delta};s.transfers++
+     graft={...candidate,delta}
     }
    }
    const child=structuredClone(a)
    child.id=s.next++;child.wins=child.score=0
 
-
-
    // Mutation rate is independent of display scores.
    const k=pick(traits)
    child[k]=Math.max(.5,Math.min(1.5,child[k]+(rng()-.5)*.34))
-   child.inherited=!!graft
+   child.inherited=false
    // Local tournament among siblings. Each shares one chassis and the same
    // donated module. Carry an unmutated circuit as a control.
    const brood=[child,...Array.from({length:5},()=>({...child,gates:variant(a.gates,rng)}))]
-   for(const b of brood)if(graft)apply(b,graft)
+   for(const b of brood)if(graft)transplant(b,graft)
    const challenger=s.pools[(island+1)%4][Math.floor(rng()*8)]
    const trialSeed=Math.floor(rng()*4294967296)
    const candidates=brood.slice(1).sort((x,y)=>probe(y.gates).score-probe(x.gates).score)
@@ -120,13 +126,17 @@ export function advance(s){
     // survive this separate trial, compare endurance before failure.
     const score=survival(duel,0)
     scores.set(key,score)
-    if(score>high||score===high&&rng()<.5){high=score;selected=b.gates}
+    if(score>high||score===high&&rng()<.5){high=score;selected=b}
    }
-   child.gates=selected
-   p[i+1-w]=child
+   if(selected.controlCopy){
+    selected.inherited=true
+    s.transfers++
+   }else graft=undefined
+   p[i+1-w]=selected
    const rank=a.score+Math.min(10,a.wins)*3
    if(!best||rank>best.rank)best={rank,bots,seed,stats,reason,w,m,island,donor,graft,child:child.id,round:s.round}
   }
+  onGroup?.(island+1,best)
  }
  if(s.round%5===0){
   const elites=s.pools.map(p=>p.reduce((a,b)=>a.wins>b.wins?a:b))

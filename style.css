@@ -17,3 +17,4 @@ dialog{max-height:92dvh;overflow:auto;padding:16px}#match{letter-spacing:0}
 #memoryTrend,#trace{width:100%;background:#121619;margin-top:12px;border-radius:4px}#probe .selected{border-color:#ccf764}#report{font:12px/1.5 monospace;margin-bottom:0}
 #checks p{font-size:13px;margin:7px 0}.pass{color:#ccf764}.fail{color:#ff885a}#layout{margin-bottom:6px}#getBoard{background:#ccf764;color:#101316}
 .hull{font:12px monospace;margin:5px 0 7px}
+#labStatus{margin:12px 0;gap:5px;flex-wrap:wrap}.pickup{font:12px monospace;margin-top:8px}.effects{margin:18px 0;padding:16px;border:1px solid #353b40;border-radius:9px;background:#191e22}.effectHeader,#effects>div{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:3px;padding:9px 0;border-bottom:1px solid #353b40;text-align:right;font:13px monospace}.effectHeader{color:#aebdc3}.effects span:first-child{text-align:left}.effects span:nth-child(2){color:#ccf764}.effects span:nth-child(4){color:#ff976b}

@@ -21,9 +21,15 @@ function begin(load,initial={},seed){
  $('vault').textContent='Testing survivors and donor traits…'
  worker.onerror=()=>{$('match').textContent='Simulation failed to start'}
  worker.onmessage=({data})=>{
-  busy=false
+  if(data.progress){
+   $('roundProgress').textContent='Evaluated '+data.progress+' / 4 groups'
+   return
+  }
+  busy=!!data.preview
   if(data.error)return alert(data.error)
+  if(!data.preview){
   state=data.state
+  $('roundProgress').textContent='Round '+state.round+' complete'
   try{localStorage.setItem(key,JSON.stringify(state))}catch{}
   $('summary').innerHTML=['Round','Matches','Groups'].map((t,i)=>'<div><small>'+t+'</small><b>'+[state.round,state.round*16,4][i]+'</b></div>').join('')
   $('score').textContent=state.history.at(-1)??'–'
@@ -37,12 +43,24 @@ function begin(load,initial={},seed){
    $('recall').textContent=data.memory.strong+'/32'
    $('memoryTrend').innerHTML='<polyline fill="none" stroke="#43dfeb" stroke-width="2" points="'+data.memory.history.map((v,i)=>[i*5+2,49-v*1.4].join(',')).join(' ')+'"/>'
   }
+  const rows=Object.entries(state.evidence??{})
+  $('effects').replaceChildren(...rows.map(([part,e])=>{
+   const row=document.createElement('div')
+   for(const v of [part,e.helped,e.same,e.hurt]){
+    const cell=document.createElement('span')
+    cell.textContent=v
+    row.append(cell)
+   }
+   return row
+  }))
+  $('noTests').hidden=rows.length>0
+  }
   if(data.frames){
    best=data.best;frames=data.frames;index=0;until=0
    $('seek').max=frames.length-1
    $('match').textContent='REPLAY  /  R'+best.round+'  ·  GROUP '+(best.island+1)
    $('vault').textContent=best.w===null?'Both shut down. Two new founders enter the population.':'Round '+best.round+' · '+(best.donor?'Robot '+best.donor.from+' donated '+best.donor.part+' (+'+best.donor.gain+')'+'. ':'No new donation. ')+(best.graft?'Child '+best.child+' inherited '+best.graft.part+' (replay +'+best.graft.delta+')'+' from '+best.graft.from+'.':'Child '+best.child+' used mutation alone.')
-   $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><div id="hull'+j+'" class="hull"></div><small>Armour '+b.armour.toFixed(2)+' · Insulation '+b.insulation.toFixed(2)+'<br>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small></article>').join('')
+   $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><div id="hull'+j+'" class="hull"></div><small>Armour '+b.armour.toFixed(2)+' · Insulation '+b.insulation.toFixed(2)+'<br>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small><div class="pickup" id="pickup'+j+'"></div></article>').join('')
    best.bots.forEach((b,i)=>$('bot').options[i].text=label(b))
    gates();paint()
   }
@@ -78,7 +96,10 @@ function paint(){
  $('seek').value=index
  $('result').hidden=index<frames.length-1
  $('result').textContent=best.w===null?'Double shutdown · no survivor':label(best.bots[best.w])+' wins · '+best.reason
- pair.forEach((p,j)=>{$('pct'+j).textContent=Math.round(p.energy*100)+'%';$('bar'+j).value=p.energy;$('hull'+j).textContent='Hull '+Math.round(100*p.integrity)+'%'+(p.fault?' · Surge':'')})
+ $('padReserve').textContent='Pad '+Math.round(pair[0].reserve*100)+'% · '+(index/15).toFixed(1)+' s'
+ pair.forEach((p,j)=>{
+  $('pickup'+j).textContent=(p.charging?'Charging':'Collected')+' +'+p.received.toFixed(2)
+  $('pct'+j).textContent=Math.round(p.energy*100)+'%';$('bar'+j).value=p.energy;$('hull'+j).textContent='Hull '+Math.round(100*p.integrity)+'%'+(p.fault?' · Surge':'')})
  const signals=pair[$('bot').selectedIndex].signals
  const g=selected().gates[chosen],name=n=>inputs[n]??'G'+(n-8)
  Array.from($('probe').children).forEach((el,j)=>el.className=(signals[j+9]?'on ':'')+(j===chosen?'selected':''))
@@ -129,7 +150,7 @@ try{saved=JSON.parse(localStorage.getItem(key))}catch{}
 begin(valid(upgrade(saved))?saved:null)
 setInterval(()=>{
  if(!busy&&!paused&&!document.hidden){
-  busy=true;worker.postMessage({show:!frames.length||!!until&&performance.now()>until})
+  busy=true;worker.postMessage({first:!frames.length,show:!frames.length||!!until&&performance.now()>until})
  }
 },250)
 function animate(now){

@@ -1,6 +1,6 @@
 # Relay · Battle Robot Evolution
 
-[Open the lab](https://aieatassam.github.io/battle-robot-evolution/) · [Experiment data](experiments/updated.jsonl) · [Developer handoff](handoff.md)
+[Open the lab](https://aieatassam.github.io/battle-robot-evolution/) · [Experiment data](experiments/charging.jsonl) · [Developer handoff](handoff.md)
 
 Can a circuit remember which way to turn when its sensors go dark? Watch 32 simulated sumo robots compete, pause a replay and inspect the signals that drove each wheel. Everything runs in your browser. No API keys or accounts required.
 
@@ -21,6 +21,14 @@ Four groups evolve in a web worker. Winners survive, while a tournament among th
 A circular wall holds the entire chassis inside the arena. There is no time limit. A battery reaching zero or structural failure ends a life. If both shut down together, two unrelated founders replace them. A surviving parent gets one offspring slot. Its sibling trials use separate simulation copies. If none survive those trials, the longest-lived design is selected for the slot. Cost and control affect which replay is featured.
 
 Steady contact causes no wear. New impacts above a compliance threshold dissipate energy based on relative normal speed and effective mass. Armour trades added mass for reduced hull loss. Hull damage reduces available torque. Every four simulated seconds an abstract arena surge temporarily reduces drive and drains charge. Insulation shortens that disruption. These are simplified game models with no measured material calibration.
+
+## Energy and donor experiments
+
+The centre pad starts with 8 units per battle. Its 2.5 units per second are shared between present robots, with 85% transfer efficiency. A full battery leaves unused energy on the pad. Only a live robot can collect power. Input 7 carries the previous tick’s charging status. Turning costs energy through a simplified tread scrub term.
+
+**Did the donor help?** reports a matched experiment on the first competitive battle of each transfer recipient. The second simulation restores exactly the overwritten parameters or circuit gates. It keeps the same mutations, rival and initial positions. Only the real fight affects survival. For archive draws, two sampled donors compete on the past effect of their trait class, with a small prior and a 25% exploration branch. This evidence is specific to the tested descendants.
+
+Run `node ecology.mjs 19 6` to repeat [six rounds](experiments/charging.jsonl). Across 57 debut comparisons, 9 helped win, 3 cost a win and 45 preserved win status. Six of 32 circuits responded to the charging input in a synthetic paired sequence at round six. The featured circuit won two of eight standardized trials in that round. A half-power spinner won seven of eight against full-power founders, down from eight in the [pre-pad run](experiments/pre-pad.jsonl). Saving energy remains a strong strategy. This small test does not establish general gains in intelligence. The featured circuit is tested on a standard chassis. The spinner test intentionally changes power.
 
 ## Does memory help? Historical experiment
 
@@ -43,7 +51,7 @@ Inspired by [Invention Machine](https://github.com/AieatAssam/invention-machine)
 
 Pause a replay, select a circuit and choose **Route & check board**. The browser compiles all operations to NAND gates and rising-edge D flip-flops, places the parts and routes signals locally. The arena uses the same compiled network. Only a passing layout exposes the KiCad board download. The BOM, legacy netlist and test vectors are available separately for inspection.
 
-The prototype is a standalone manual indicator board. J1 pins 1 and 2 are VCC and ground, pins 3–10 follow the eight simulated inputs in order, pin 11 is the sampling clock and pin 12 clears memory when low. The slow clock cue on pin 10 is distinct from sampling. Reset before the first vector. Allow filtered inputs to settle and read D1 and D2 before each rising edge. It has no motor drivers.
+The prototype is a standalone manual indicator board. J1 pins 1 and 2 are VCC and ground, pins 3–10 follow the eight simulated inputs in order, pin 11 is the sampling clock and pin 12 clears memory when low. Pin 10 is the charging indicator. Earlier checkpoints used that input for a slow clock cue. The register clock remains on pin 11. Reset before the first vector. Allow filtered inputs to settle and read D1 and D2 before each rising edge. It has no motor drivers.
 
 - Logic uses [SN74HC00N](https://www.ti.com/lit/ds/symlink/sn74hc00.pdf) and [SN74HC74N](https://www.ti.com/lit/ds/symlink/sn74hc74.pdf). Each IC has a local 100 nF bypass. A 10 µF polarized capacitor is near J1.
 - Manual contacts use 10 kΩ bias, 47 kΩ series filtering, 220 nF to ground (1 µF on reset) and two [SN74HC14N](https://www.ti.com/lit/ds/symlink/sn74hc14.pdf) Schmitt stages per channel. See [TI's debounce note](https://www.ti.com/lit/an/scea094/scea094.pdf). The nominal driven RC time constant is 10.34 ms for ordinary inputs. Actual switching depends on thresholds, source impedance and component tolerances.
