@@ -1,4 +1,4 @@
-export const traits=['mass','power','capacity','grip','armour','insulation']
+export const traits=['mass','power','capacity','grip','armour','insulation','length','width','bevel']
 export const parts=[...traits,'left','right']
 
 // Copy a complete output cone. Fixed slot addresses keep internal wires intact.

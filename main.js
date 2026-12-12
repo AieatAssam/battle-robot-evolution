@@ -1,6 +1,8 @@
 import {board,bom,netlist,vectors} from './hardware.js'
 import {probe} from './cognition.js'
-import {draw} from './arena.js'
+import {chassis} from './chassis.js'
+import {totalMass} from './damage.js'
+import {draw,drawPortrait} from './arena.js'
 import {label,valid,upgrade} from './evolution.js'
 import {inputs,bench,verilog,tickCircuit} from './logic.js'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
@@ -13,6 +15,7 @@ function download(name,text){
 }
 function begin(load,initial={randomWiring:1},seed){
  clearLayout()
+ $("lineage").hidden=true
  worker?.terminate()
  worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'})
  busy=true;frames=[];best=null;state=null;until=0;pause(false)
@@ -90,6 +93,7 @@ function begin(load,initial={randomWiring:1},seed){
    $('vault').textContent=best.w===null?'Both shut down. Two new founders enter the population.':'Round '+best.round+' · '+(best.donor?'Robot '+best.donor.from+' donated '+best.donor.part+' (+'+best.donor.gain+')'+'. ':'No new donation. ')+(best.graft?'Child '+best.child+' inherited '+best.graft.part+' (replay +'+best.graft.delta+')'+' from '+best.graft.from+'.':'Child '+best.child+' used mutation alone.')
    $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><div id="hull'+j+'" class="hull"></div><div class="hull" id="supply'+j+'"></div><small>Armour '+b.armour.toFixed(2)+' · Thermal insulation '+b.insulation.toFixed(2)+'<br>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small><div class="pickup" id="pickup'+j+'"></div></article>').join('')
    best.bots.forEach((b,i)=>$('bot').options[i].text=label(b))
+   showBodies(best)
    gates();paint()
   }
  }
@@ -232,4 +236,30 @@ $('layout').onclick=()=>{
   finish(name+' · '+data.summary+'. Refill zones and run DRC before use.')
  }
  job.postMessage(selected().gates)
+}
+
+function showBodies({bots,w,offspring,graft}){
+ $('lineage').hidden=false
+ const portraits=$('portraits')
+ portraits.replaceChildren()
+ for(const [i,b] of (offspring?[...bots,offspring]:bots).entries()){
+  const shape=chassis(b)
+  const card=document.createElement('figure')
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=240
+  const role=i===2?'Offspring':w===null?'Shutdown':i===w?'Survivor':'Rival'
+  canvas.setAttribute('aria-label',role+' '+label(b))
+  drawPortrait(canvas,b,i===2?w:i)
+  const caption=document.createElement('figcaption')
+  caption.textContent=role+' #'+b.id+'\n'+Math.round(shape.halfLength*200)+' × '+Math.round(shape.halfWidth*200)+' cm\n'+totalMass(b).toFixed(2)+' kg'
+  card.append(canvas,caption)
+  portraits.append(card)
+ }
+ if(!offspring){
+  $('changes').textContent='Both robots shut down. Two new founders take their places.'
+  return
+ }
+ const changed=['length','width','bevel','armour','grip','capacity'].filter(k=>offspring[k]!==bots[w][k])
+ $('changes').textContent=(changed.length?'Changed exterior traits include '+changed.join(', ')+'.':'The offspring kept the survivor’s exterior.')+
+  (graft?' Inherited '+graft.part+' from #'+graft.from+'.':'')+' All bodies shown at the same scale.'
 }

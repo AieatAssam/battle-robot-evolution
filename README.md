@@ -8,7 +8,7 @@ Can a circuit remember which way to turn when a rival leaves its field of view? 
 
 ## Try an experiment
 
-1. Choose **New run** and enter seed 19. Set all six traits to 1 to start with equivalent chassis, or leave fields blank for variation.
+1. Choose **New run** and enter seed 19. Set all nine traits to 1 to start with equivalent chassis, or leave fields blank for variation.
 2. Watch the directional memory chart. Every second, the robots lose both direction signals for three to nine simulation ticks.
 3. Pause, scrub the replay and select a gate in **Logic probe**. The trace compares sampled inputs, the selected gate and both wheel commands. The schematic and Verilog exports document the digital model.
 4. Inspect the gene archive. A positive value estimates how much worse a defeated robot did when one of its traits was replaced with its rival's equivalent.
@@ -24,9 +24,15 @@ Steady contact causes no wear. New impacts above a compliance threshold dissipat
 
 The two virtual drives share a resistive supply. Drive current depends on speed, commanded direction, charge and winding resistance. Copper losses heat the windings. Thermal insulation adds mass and slows cooling. Replay readings show bus voltage, total current and estimated winding temperature. One charge unit represents 20 J. The [motor equations](https://ctms.engin.umich.edu/CTMS/index.php?example=MotorSpeed&section=SystemModeling) are simplified to a quasi-static model. Wheel slip, switching, sensing, battery chemistry, charging and structural wear remain approximations. The parameters have no hardware calibration.
 
-## Random founders
+## Evolving bodies
 
-Run `node natural.mjs` to reproduce the [three populations](experiments/natural.jsonl). The history test compares outputs at equal ticks with matching current inputs and different preceding cues. The stricter directional test measures correct turns after a cue disappears. Neither test awards survival. The evidence field records paired debut outcomes with and without the transferred trait. After six rounds, 50 of 96 controllers responded to earlier cues, down from 64 at founding. Of 81 controllers with connected state, none exceeded six correct turns in twelve recall trials. Of 154 matched debuts, a donor trait changed 25 non-wins into wins and 3 wins into non-wins. The remaining 126 kept their win status. These short runs show useful transfers and declining history dependence. They provide no evidence of improved directional recall.
+Length, width and corner bevel can mutate or pass from a defeated robot through the same replay-tested archive as circuit fragments. The body panel shows the two competitors and their actual offspring facing forward at one scale. Paint identifies the replay side. The eight vertices of each hull define its drawing, Rapier collision boundary and wall clearance. Width sets the distance between the drive tracks. Armour mass scales with panel area. Tread motion assumes rolling without slip, and the illustrated battery segments indicate capacity bands. This is a planar rigid body with approximate radial wall response and centre-speed wear, without separate suspension or a mechanical packing check.
+
+Run `node morphology.mjs` for the [six-round body study](experiments/morphology.jsonl). In seeds 29, 91 and 337, respectively, mean length fell from 106 to 95 cm, 100 to 90 cm and 101 to 89 cm. The final populations retained 18, 20 and 16 distinct footprints each. Among 21 matched offspring debuts with transferred geometry, one inherited width changed a non-win to a win. The other 20 kept their outcome category. These observations do not establish a general advantage for shorter bodies.
+
+## Historical random founders
+
+At revision b4fc034, run `node natural.mjs` to reproduce the [three populations](experiments/natural.jsonl). The history test compares outputs at equal ticks with matching current inputs and different preceding cues. The stricter directional test measures correct turns after a cue disappears. Neither test awards survival. The evidence field records paired debut outcomes with and without the transferred trait. After six rounds, 50 of 96 controllers responded to earlier cues, down from 64 at founding. Of 81 controllers with connected state, none exceeded six correct turns in twelve recall trials. Of 154 matched debuts, a donor trait changed 25 non-wins into wins and 3 wins into non-wins. The remaining 126 kept their win status. These short runs show useful transfers and declining history dependence. They provide no evidence of improved directional recall.
 
 All older studies below predate the shared supply and geometry-only direction sensing.
 

@@ -25,6 +25,13 @@ test('graft includes upstream gates and maintains independent copies',()=>{
  assert.deepEqual(extract(a,'left'),value)
  assert.notEqual(a.gates[1],b.gates[1])
 })
+test('shape genes can be harvested and archived',()=>{
+ const [a,b]=start(11).pools[0];a.length=1.4;b.length=.6
+ const vault=[],best=harvest(a,b,stats,vault,x=>-x.length)
+ assert.equal(best.part,'length');assert.equal(vault[0].part,'length')
+ assert.equal(apply(structuredClone(a),best).length,.6)
+ assert.ok(valid(start(11)))
+})
 test('seeded founders and checkpoint validation',()=>{
  const s=start(3,{power:1.2})
  assert.deepEqual(s,start(3,{power:1.2}))

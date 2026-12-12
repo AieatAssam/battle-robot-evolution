@@ -1,3 +1,4 @@
+import {chassis,radialLimit} from './chassis.js'
 import {JOULES,driveModel,motorTemp,directionSensors} from './drive.js'
 import {totalMass,impactLoss} from './damage.js'
 import {cone} from './harvest.js';
@@ -7,8 +8,6 @@ import { inputs } from './logic.js';
 import { PAD_RESERVE, transferEnergy } from './energy.js';
 
 const ARENA_RADIUS = 5;
-const ROBOT_RADIUS = 0.55;
-const HALF_TRACK = 0.32;
 const GRAVITY = 9.81;
 const STEP = 1 / 30;
 
@@ -21,10 +20,11 @@ export function init() {
 
 // Analytic circular constraint on the full chassis, after Rapier resolves
 // body contact. Remove outward momentum only, with a small radial rebound.
-const limit=ARENA_RADIUS-ROBOT_RADIUS
 function contain(robot){
  const {body}=robot
  const p=body.translation(),r=Math.hypot(p.x,p.y)
+ if(r+robot.shape.radius<=ARENA_RADIUS)return
+ const limit=radialLimit(robot.shape,body.rotation()-Math.atan2(p.y,p.x),ARENA_RADIUS)
  if(r<=limit)return
  const x=p.x/r,y=p.y/r,v=body.linvel()
  const outward=Math.max(0,v.x*x+v.y*y)
@@ -36,6 +36,8 @@ function contain(robot){
 }
 
 function createRobot(world, genome, x, y, angle) {
+  const shape=chassis(genome)
+  const mass=totalMass(genome,shape)
   const body = world.createRigidBody(
     R.RigidBodyDesc.dynamic()
       .setTranslation(x, y)
@@ -45,14 +47,14 @@ function createRobot(world, genome, x, y, angle) {
       .setCcdEnabled(true),
   );
   const collider = world.createCollider(
-    R.ColliderDesc.ball(ROBOT_RADIUS)
-      .setMass(totalMass(genome))
+    R.ColliderDesc.convexHull(new Float32Array(shape.points.flat()))
+      .setMass(mass)
       .setFriction(0.7)
       .setRestitution(0.08),
     body,
   );
   return {
-    genome, body, collider, mass:totalMass(genome), temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
+    genome, body, collider, mass, shape, temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
     live: [...cone(genome.gates,14,cone(genome.gates,15))], memory: [], signals: [], wear: 0, switches: 0, control: 0,
     received: 0, charging: false,
   };
@@ -72,13 +74,13 @@ function update(robot, dx, dy, distance, step, contact) {
   const side = cos * dy - sin * dx;
   const direction=directionSensors(ahead,side,distance)
   const edge = (offset) =>
-    Math.hypot(x + 0.9 * cos - offset * sin, y + 0.9 * sin + offset * cos) >
+    Math.hypot(x + (robot.shape.halfLength+.38) * cos - offset * sin, y + (robot.shape.halfLength+.38) * sin + offset * cos) >
     ARENA_RADIUS - 0.12;
 
   const previous = robot.signals;
   const signals = robot.evaluate([
     ...direction,
-    distance < 4.25, edge(0.47), edge(-0.47), energy(robot) < 0.25,
+    distance < 4.25, edge(robot.shape.halfWidth+.06), edge(-robot.shape.halfWidth-.06), energy(robot) < 0.25,
     contact, robot.charging, true,
   ], memory);
   if (step > 0) {
@@ -95,7 +97,7 @@ function update(robot, dx, dy, distance, step, contact) {
   const advance = velocity.x * cos + velocity.y * sin;
   const slide = velocity.y * cos - velocity.x * sin;
   const spin = body.angvel();
-  const offsets=[HALF_TRACK,-HALF_TRACK]
+  const offsets=[robot.shape.halfTrack,-robot.shape.halfTrack]
   const supply=driveModel(genome,energy(robot),offsets.map(o=>advance-o*spin),
     signals.slice(-2).map(x=>x?1:-1),robot.temperature)
   robot.voltage=supply.bus

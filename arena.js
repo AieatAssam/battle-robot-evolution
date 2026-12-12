@@ -1,3 +1,5 @@
+import { chassis } from './chassis.js'
+
 const W = 1400
 const H = 1000
 const CX = 700
@@ -173,119 +175,126 @@ function fastener(g, x, y, radius) {
   g.fillRect(x - radius * .5, y - .6, radius, 1.25)
 }
 
+const colors = [['#43dfeb', '#117e8a'], ['#ff885a', '#a7442d']]
 const treadPositions = new WeakMap()
 
-function treadPosition(bot, previous) {
+function treadPosition(bot, previous, halfTrack) {
   let position = treadPositions.get(bot)
   if (position) return position
-  const base = previous && treadPositions.get(previous) || [0, 0]
-  const angle = bot.angle ?? 0
+  const base = (previous && treadPositions.get(previous)) || [0, 0]
+  const start = previous?.angle ?? 0
+  const delta = (bot.angle ?? 0) - start
+  const turn = Math.atan2(Math.sin(delta), Math.cos(delta))
+  const heading = start + turn / 2
   const advance = previous
-    ? SCALE * ((bot.x - previous.x) * Math.cos(angle) + (bot.y - previous.y) * Math.sin(angle))
+    ? SCALE * ((bot.x - previous.x) * Math.cos(heading) + (bot.y - previous.y) * Math.sin(heading))
     : 0
-  const delta = previous ? angle - (previous.angle ?? 0) : 0
-  const turn = 29 * Math.atan2(Math.sin(delta), Math.cos(delta))
-  position = [base[0] - advance - turn, base[1] - advance + turn]
+  const offset = SCALE * halfTrack * turn
+  position = [base[0] - advance - offset, base[1] - advance + offset]
   treadPositions.set(bot, position)
   return position
 }
 
-function drawTreads(g, position, grip, wide) {
-  const width = (wide ? 25 : 21) + (grip - 1) * 4
+function drawTreads(g, position, track, width, length) {
   for (const [index, side] of [-1, 1].entries()) {
-    const x = side * (wide ? 34 : 32) - width / 2
-    const top = wide ? -30 : -35
-    const height = wide ? 64 : 71
-    const rubber = finish(g, x, 0, x + width, 0, [[0, '#0b1215'], [.30, '#34434a'], [.67, '#202b30'], [1, '#080d0f']])
-    rectangle(g, x, top, width, height, 8, rubber, '#48565c')
+    const x = side * track - width / 2
+    const top = -length
+    const height = 2 * length
+    const rubber = finish(g, x, 0, x + width, 0, [[0, '#0b1215'], [.30, '#3a484d'], [.67, '#252f33'], [1, '#080d0f']])
+    rectangle(g, x, top, width, height, width * .38, rubber, '#738084')
     g.save()
     g.clip()
-    const pitch = 9
+    const pitch = 7
     const phase = ((position[index] % pitch) + pitch) % pitch
     for (let y = top - pitch + phase; y < top + height; y += pitch) {
-      plate(g, [[x + 2, y], [x + width / 2, y + 3], [x + width - 2, y], [x + width - 2, y + 4], [x + width / 2, y + 7], [x + 2, y + 4]], '#5b6b6d')
-      g.fillStyle = '#131d21'
-      g.fillRect(x + 2, y + 7, width - 4, 2)
+      plate(g, [[x + 1, y], [x + width / 2, y + 2], [x + width - 1, y], [x + width - 1, y + 3], [x + width / 2, y + 5], [x + 1, y + 3]], '#566467')
+      g.fillStyle = '#141e22'
+      g.fillRect(x + width * .38, y + 4, width * .24, 2)
     }
     g.restore()
   }
 }
 
-function drawBot(g, bot, trait, color, dark, index, position) {
-  const x = CX + bot.x * SCALE, y = CY + bot.y * SCALE
-  const mass = clamp(trait?.mass ?? 1, .5, 1.5)
-  const power = clamp(trait?.power ?? 1, .5, 1.5)
-  const capacity = clamp(trait?.capacity ?? 1, .5, 1.5)
+function drawChassis(g, geometry, trait, index, position, bot) {
+  const w = geometry.halfWidth * SCALE
+  const l = geometry.halfLength * SCALE
+  const track = geometry.halfTrack * SCALE
+  const outline = geometry.points.map(([ahead, side]) => [side * SCALE, -ahead * SCALE])
+  const [color, dark] = colors[index % colors.length]
+  const armour = clamp(trait?.armour ?? 1, .5, 1.5)
   const grip = clamp(trait?.grip ?? 1, .5, 1.5)
-  const size = .72 + mass * .04
-  const wide = index % 2 === 1
-  g.save()
-  g.translate(x, y)
-  // Rapier measures forward from +X. Chassis artwork faces up.
-  g.rotate((bot.angle ?? 0) + Math.PI / 2)
-  g.scale(size, size)
-  g.lineJoin = 'round'
-  g.lineWidth = 1.5
+  const cells = 2 + Math.round((clamp(trait?.capacity ?? 1, .5, 1.5) - .5) * 2)
+  const rim = 2 + 3 * armour
+  const steel = finish(g, -w, -l, w, l, [[0, '#a6b6b7'], [.21, '#647679'], [.52, '#29393f'], [1, '#10191c']])
+  const paint = finish(g, -w, -l, w, l, [[0, color], [.48, dark], [1, '#1a2d34']])
 
   g.save()
-  g.translate(3, 5)
+  g.translate(2, 4)
   g.shadowColor = '#030709'
-  g.shadowBlur = 14
-  rectangle(g, -42, -41, 84, 80, 20, 'rgba(0, 0, 0, .7)')
+  g.shadowBlur = 10
+  plate(g, outline, 'rgba(0, 0, 0, .58)')
   g.restore()
 
-  drawTreads(g, position, grip, wide)
-
-  const outline = wide
-    ? [[-39, -32], [39, -32], [38, 17], [26, 35], [-26, 35], [-38, 17]]
-    : [[-24, -41], [24, -41], [33, -19], [30, 28], [16, 40], [-16, 40], [-30, 28], [-33, -19]]
   g.save()
-  g.translate(0, 4)
-  plate(g, outline, '#101718', '#060b0d')
-  g.restore()
+  g.lineJoin = 'round'
+  plate(g, outline, '#172329')
+  g.clip()
+  g.lineWidth = 2 * rim
+  g.strokeStyle = steel
+  g.stroke()
+  g.lineWidth = 2
+  g.strokeStyle = '#acb8b8'
+  g.stroke()
 
-  const armor = finish(g, -38, -25, 41, 39, [[0, '#73858a'], [.24, '#41535b'], [.58, '#26353b'], [1, '#142025']])
-  plate(g, outline, armor, '#8a9b9e')
-  const paint = finish(g, -30, -37, 35, 20, [[0, color], [.55, color], [1, dark]])
-  const nose = wide
-    ? [[-42, -32], [-34, -46], [34, -46], [42, -32], [32, -22], [-32, -22]]
-    : [[-33, -29], [-21, -45], [0, -51], [21, -45], [33, -29], [22, -22], [-22, -22]]
-  plate(g, nose, '#111b1e', '#10191b')
-  g.save()
-  g.translate(0, -3)
-  plate(g, nose, paint, '#bfd0ce')
-  g.restore()
+  const beltWidth = 2 * (w - track - rim) + grip
+  drawTreads(g, position, track, Math.max(5, beltWidth), l * .74)
+
+  g.lineWidth = 1
+  plate(g, [[-w * .44, -l * .77], [w * .44, -l * .77], [w * .5, -l * .59], [w * .5, l * .64], [w * .34, l * .77], [-w * .34, l * .77], [-w * .5, l * .64], [-w * .5, -l * .59]], paint, '#788e93')
+  rectangle(g, -w * .36, -l * .21, w * .72, l * .73, 3, '#152128', '#829597')
+
+  // Recessed battery cartridge and its captive fasteners.
+  const cellWidth = w * .44 / cells
+  for (let i = 0; i < cells; i++) {
+    const x = -w * .22 + i * cellWidth
+    const y = -l * .09
+    rectangle(g, x + 1, y, cellWidth - 1.5, l * .46, 1.4, '#303f42', '#5d7072')
+    g.fillStyle = '#98a4a0'
+    g.fillRect(x + 2, y, cellWidth - 3, 2)
+    if (bot) {
+      const lit = i < Math.ceil(cells * (bot.energy ?? 1))
+      g.fillStyle = lit ? (bot.charging ? '#6ff4d3' : '#d5ee95') : '#1b2929'
+      g.fillRect(x + 2, l * .27, cellWidth - 3, 2)
+    }
+  }
 
   for (const side of [-1, 1]) {
-    const shoulder = wide
-      ? [[side * 23, -17], [side * 37, -18], [side * 34, 14], [side * 24, 23]]
-      : [[side * 17, -19], [side * 30, -17], [side * 28, 23], [side * 18, 29]]
-    plate(g, shoulder, paint, '#1b292e')
-    fastener(g, side * 24, -15, 3.3)
-    fastener(g, side * 23, 22, 3)
+    for (const y of [-l * .83, l * .83]) fastener(g, side * w * .51, y, 2.6)
+    for (const y of [-l * .15, l * .45]) fastener(g, side * w * .28, y, 1.65)
+    for (let i = 0; i < 3; i++) {
+      g.fillStyle = '#111e23'
+      g.fillRect(side * w * .40 - 2, l * .16 + i * 3, 4, 1.5)
+    }
   }
 
-  rectangle(g, -15, -19, 30, 34, 5, '#142125', '#607278')
-  g.fillStyle = '#dce9e5'
-  g.font = '800 19px monospace'
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillText(wide ? 'B' : 'A', 0, -5)
-  for (let i = 0; i < 3; i++) {
-    const tone = i < Math.round(power * 2) ? color : '#405051'
-    rectangle(g, -10 + i * 7, 5, 5, 3, 1, tone)
+  // The sensor bar marks the forward end on both versions of the chassis.
+  rectangle(g, -w * .39, -l * .61, w * .78, l * .27, 2, '#121e24', '#759598')
+  for (const [slot, signal] of [1, 2, 0].entries()) {
+    const x = (slot - 1) * w * .22
+    const active = Boolean(bot?.signals?.[signal])
+    rectangle(g, x - w * .07, -l * .55, w * .14, l * .14, 1.6, active ? '#b8f9e9' : '#344a53', active ? color : '#536c71')
   }
+  g.restore()
+}
 
-  const cells = 2 + Math.round((capacity - .5) * 2)
-  rectangle(g, -16, 19, 32, 10, 3, '#111a1d', '#637477')
-  for (let i = 0; i < cells; i++) {
-    const lit = i < Math.ceil(cells * (bot.energy ?? 1))
-    rectangle(g, -13 + i * 26 / cells, 22, 26 / cells - 2, 4, 1, lit ? '#d5ee95' : '#3d4d44')
-  }
-
-  g.shadowColor = color
-  g.shadowBlur = 8
-  rectangle(g, -18, -43, 36, 3.5, 1.75, '#edfdfa')
+export function drawPortrait(canvas, trait, index = 0) {
+  const g = canvas.getContext('2d')
+  g.clearRect(0, 0, canvas.width, canvas.height)
+  g.save()
+  g.translate(canvas.width / 2, canvas.height / 2)
+  const scale = Math.min(canvas.width, canvas.height) / 120
+  g.scale(scale, scale)
+  drawChassis(g, chassis(trait), trait, index, [0, 0])
   g.restore()
 }
 
@@ -358,18 +367,23 @@ export function draw(canvas, pair, bots, trails) {
     g.globalAlpha = 1
   }
   drawChargingPad(g, pair)
-  const colors = [['#43dfeb', '#117e8a'], ['#ff885a', '#a7442d']]
-  const previous = trails?.at(-1)
   pair?.forEach((bot, i) => {
+    const trait = bots?.[i]
+    const geometry = chassis(trait)
     // Fill in intermediate snapshots on seeks so motion also follows replay scrubbing.
     let prior
     for (const frame of trails ?? []) {
       const sample = frame?.[i]
       if (!sample) continue
-      treadPosition(sample, prior)
+      treadPosition(sample, prior, geometry.halfTrack)
       prior = sample
     }
-    drawBot(g, bot, bots?.[i], ...colors[i % 2], i, treadPosition(bot, previous?.[i]))
+    g.save()
+    g.translate(CX + bot.x * SCALE, CY + bot.y * SCALE)
+    // Rapier measures forward from +X. Chassis artwork faces up.
+    g.rotate((bot.angle ?? 0) + Math.PI / 2)
+    drawChassis(g, geometry, trait, i, treadPosition(bot, prior, geometry.halfTrack), bot)
+    g.restore()
   })
   g.restore()
 }

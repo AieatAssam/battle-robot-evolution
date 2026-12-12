@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start,advance,replay,valid} from './evolution.js'
+import {start,advance,replay,valid,upgrade} from './evolution.js'
 import {init} from './sim.js'
 test('checkpoint, replay, migration and survival',async()=>{
  await init()
@@ -32,4 +32,13 @@ test('random founders retain wiring mode across saves while old saves remain val
  assert.ok(!valid(s))
  delete s.randomWiring
  assert.ok(valid(s))
+})
+test('physical genes seed, migrate, and validate',()=>{
+ const legacy=start(7), random=start(7,{randomWiring:true}), custom=start(7,{length:1.4,width:.7,bevel:1.2})
+ assert.ok(legacy.pools.flat().every(b=>b.length===1&&b.width===1&&b.bevel===1))
+ assert.ok(random.pools.flat().every(b=>[b.length,b.width,b.bevel].every(n=>n>=.5&&n<=1.5)))
+ assert.ok(custom.pools.flat().every(b=>b.length===1.4&&b.width===.7&&b.bevel===1.2))
+ const old=JSON.parse(JSON.stringify(legacy));for(const b of old.pools.flat())for(const k of ['length','width','bevel'])delete b[k]
+ upgrade(old);assert.ok(old.pools.flat().every(b=>b.length===1&&b.width===1&&b.bevel===1));assert.ok(valid(old))
+ old.pools[0][0].bevel=2;assert.ok(!valid(old))
 })

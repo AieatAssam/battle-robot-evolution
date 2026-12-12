@@ -11,7 +11,7 @@ export function random(s){
 }
 function founder(s,rng,family,initial={}){
    const b={id:s.next++,family,wins:0,score:0,gates:s.randomWiring?randomCircuit(rng):makeCircuit(rng)}
-   for(const k of traits)b[k]=initial[k]??(.5+rng())
+   for(const k of traits)b[k]=initial[k]??(['length','width','bevel'].includes(k)&&!s.randomWiring?1:.5+rng())
    if(!s.randomWiring)for(let n=0;n<family%4;n++)mutateCircuit(b.gates,rng)
    return b
 }
@@ -19,8 +19,7 @@ export function upgrade(s){
  if(s?.version===2&&Array.isArray(s.pools)){
   for(const pool of s.pools)if(Array.isArray(pool))for(const b of pool){
    if(b&&typeof b==='object'){
-    if(b.armour===undefined)b.armour=1
-    if(b.insulation===undefined)b.insulation=1
+    for(const k of ['armour','insulation','length','width','bevel'])if(b[k]===undefined)b[k]=1
    }
   }
  }
@@ -45,7 +44,7 @@ export function valid(s){
  const patch=v=>uint(v.from)&&parts.includes(v.part)&&(traits.includes(v.part)?
   Number.isFinite(v.value)&&v.value>=.5&&v.value<=1.5:
   Array.isArray(v.value)&&v.value.length>0&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))&&new Set(v.value.map(([i])=>i)).size===v.value.length)
- try{return s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=32))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=72&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&s.pools.length===4&&s.pools.every(p=>p.length===8&&p.every(b=>(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&uint(b.id)&&uint(b.family)&&b.family<8&&uint(b.wins)&&Number.isFinite(b.score)&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)))}catch{return false}
+ try{return s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=32))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=parts.length*9&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&s.pools.length===4&&s.pools.every(p=>p.length===8&&p.every(b=>(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&uint(b.id)&&uint(b.family)&&b.family<8&&uint(b.wins)&&Number.isFinite(b.score)&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)))}catch{return false}
 }
 export function metrics(b,t){
  const live=cone(b.gates,14,cone(b.gates,15))
@@ -123,7 +122,7 @@ export function advance(s,onGroup){
    }else graft=undefined
    p[i+1-w]=selected
    const rank=a.score+Math.min(10,a.wins)*3
-   if(!best||rank>best.rank)best={rank,bots,seed,stats,reason,w,m,island,trialWins,record,tested,mode,donor,graft,child:child.id,round:s.round}
+   if(!best||rank>best.rank)best={rank,bots,seed,stats,reason,w,m,island,trialWins,record,tested,mode,donor,graft,child:child.id,offspring:selected,round:s.round}
   }
   onGroup?.(island+1,best)
  }

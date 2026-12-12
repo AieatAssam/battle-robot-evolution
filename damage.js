@@ -1,6 +1,7 @@
+import {chassis} from './chassis.js'
 // Simulation units. Thresholds approximate a compliant shell, not material data.
-export function totalMass(g){
- return g.mass+.32*((g.capacity??.5)-.5)+.18*((g.armour??.5)-.5)+.05*((g.insulation??.5)-.5)
+export function totalMass(g,shape=chassis(g)){
+ return g.mass+.32*((g.capacity??.5)-.5)+.22*shape.area*(g.armour??1)+.05*((g.insulation??.5)-.5)
 }
 
 // Only the normal component of relative motion can deform the shell.

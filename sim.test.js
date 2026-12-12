@@ -1,3 +1,4 @@
+import {chassis} from './chassis.js'
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { inputs } from './logic.js';
@@ -115,7 +116,11 @@ test('solid walls constrain the full body and sustained pressure cannot grind aw
  assert.equal(bout.winner,null)
  assert.equal(bout.reason,'double shutdown')
  assert.ok(bout.elapsed>360)
- assert.ok(bout.frames.flat().every(p=>Math.hypot(p.x,p.y)<=4.450001))
+ for(const p of bout.frames.flat())for(const [f,l] of chassis(outward).points){
+  const x=p.x+f*Math.cos(p.angle)-l*Math.sin(p.angle)
+  const y=p.y+f*Math.sin(p.angle)+l*Math.cos(p.angle)
+  assert.ok(Math.hypot(x,y)<=5.000001)
+ }
  const atWall=bout.frames.map(pair=>pair[0]).filter(p=>Math.hypot(p.x,p.y)>4.44)
  assert.ok(atWall.length>30)
  assert.ok(atWall[0].integrity<1)
@@ -134,4 +139,13 @@ test('sustained pushing does not accumulate contact damage',()=>{
  const bout=fight(drive,drive,()=>.5,true)
  const impacts=new Set(bout.frames.map(f=>f[0].integrity))
  assert.equal(impacts.size,2)
+})
+
+test('longer chassis meet earlier when driven head-on from identical starts',()=>{
+ const firstContact=length=>{
+  const bot={...spin,length,gates:spin.gates.map(g=>({...g,op:'BUF'}))}
+  return fight(bot,bot,()=>.5,true).frames.findIndex(([p])=>p.signals[inputs.indexOf('contact')])
+ }
+ const short=firstContact(.5),long=firstContact(1.5)
+ assert.ok(long>0&&short>long)
 })
