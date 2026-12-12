@@ -1,6 +1,7 @@
 import {cone} from './harvest.js';
 import R from '@dimforge/rapier2d-compat';
-import { inputs, tickCircuit } from './logic.js';
+import {compile} from './lower.js'
+import { inputs } from './logic.js';
 
 const ARENA_RADIUS = 5;
 const ROBOT_RADIUS = 0.55;
@@ -33,7 +34,7 @@ function createRobot(world, genome, x, y, angle) {
     body,
   );
   return {
-    genome, body, collider, battery: genome.capacity * 12, used: 0,
+    genome, body, collider, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
     live: [...cone(genome.gates,14,cone(genome.gates,15))], memory: [], signals: [], wear: 0, switches: 0, control: 0,
   };
 }
@@ -58,7 +59,7 @@ function update(robot, dx, dy, distance, step, contact) {
     ARENA_RADIUS - 0.12;
 
   const previous = robot.signals;
-  const signals = tickCircuit(genome.gates, [
+  const signals = robot.evaluate([
     detected && side >= -0.25, detected && side <= 0.25,
     distance < 4.25, edge(0.47), edge(-0.47), energy(robot) < 0.25,
     contact, step % 30 < 15, true,
