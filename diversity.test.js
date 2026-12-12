@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {behavioralKey,diverseBrood} from './diversity.js'
+import {historyDependent,behavioralKey,diverseBrood} from './diversity.js'
 import {makeCircuit} from './logic.js'
-import {probe} from './cognition.js'
+import {variant} from './cognition.js'
 
 test('motor signatures ignore silent edits and exercise cue-sensitive outputs',()=>{
  const parent=makeCircuit()
@@ -32,7 +32,13 @@ test('a brood keeps the parent and returns distinct deterministic alternatives',
  assert.equal(brood.length,3)
  assert.deepEqual(brood,diverseBrood(parent,random()))
  assert.equal(new Set(brood.map(behavioralKey)).size,brood.length)
- assert.ok(probe(brood[1]).score>=probe(brood[2]).score)
+ const rng=random()
+ const [parentKey,firstKey,secondKey]=brood.map(behavioralKey)
+ const keys=Array.from({length:12},()=>behavioralKey(variant(parent,rng)))
+ const distance=(a,b)=>[...a].filter((value,i)=>value!==b[i]).length
+ assert.equal(distance(firstKey,parentKey),Math.max(...keys.map(key=>distance(key,parentKey))))
+ const separation=key=>Math.min(distance(key,parentKey),distance(key,firstKey))
+ assert.equal(separation(secondKey),Math.max(...keys.map(separation)))
  assert.deepEqual(parent,before)
 })
 
@@ -49,4 +55,13 @@ test('repeated mutations terminate without adding equivalent motor outputs',()=>
  const repeated=diverseBrood(parent,()=>0)
  assert.equal(repeated.length,2)
  assert.notEqual(behavioralKey(repeated[0]),behavioralKey(repeated[1]))
+})
+
+test('history dependence requires different commands on matched present inputs',()=>{
+ const gates=Array.from({length:16},()=>({op:'BUF',a:0,b:0}))
+ assert.equal(historyDependent(gates),false)
+ gates[15]={op:'TOGGLE',a:8,b:0}
+ assert.equal(historyDependent(gates),false)
+ gates[15]={op:'DELAY',a:0,b:0}
+ assert.equal(historyDependent(gates),true)
 })

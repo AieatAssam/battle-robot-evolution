@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {probe,variant} from './cognition.js'
-import {makeCircuit} from './logic.js'
+import {probe,randomCircuit,variant} from './cognition.js'
+import {inputs,makeCircuit,ops} from './logic.js'
 test('identical inputs with opposite histories require retained direction',()=>{
  const g=makeCircuit()
  const basic=probe(g)
@@ -21,4 +21,40 @@ test('constant turns stay at chance and mutation leaves parents intact',()=>{
  const before=structuredClone(g)
  variant(g,()=>.1)
  assert.deepEqual(g,before)
+})
+
+function assertLegal(gates){
+ assert.equal(gates.length,16)
+ for(const [index,gate] of gates.entries()){
+  assert.ok(ops.includes(gate.op))
+  for(const pin of ['a','b','c'].filter(pin=>pin in gate)){
+   assert.ok(Number.isInteger(gate[pin])&&gate[pin]>=0&&gate[pin]<inputs.length+index)
+  }
+ }
+}
+
+test('random founders use legal feedforward wiring and vary by seed',()=>{
+ const seeded=seed=>()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/2**32)
+ const first=randomCircuit(seeded(1))
+ assert.deepEqual(first,randomCircuit(seeded(1)))
+ assert.notDeepEqual(first,randomCircuit(seeded(2)))
+ for(let seed=1;seed<=20;seed++){
+  const rng=seeded(seed)
+  const parent=randomCircuit(rng)
+  assertLegal(parent)
+  for(const gate of parent.filter(gate=>['MUX','MAJ'].includes(gate.op)))assert.ok('c' in gate)
+  for(let trial=0;trial<20;trial++)assertLegal(variant(parent,rng))
+ }
+})
+
+test('duplication keeps external wires, remaps copied dependencies, and reconnects downstream',()=>{
+ const parent=makeCircuit()
+ parent[1]={op:'MAJ',a:9,b:6,c:9}
+ const before=structuredClone(parent)
+ const draws=[0,.08,0,0,0]
+ const child=variant(parent,()=>draws.shift())
+ assert.deepEqual(child[2],parent[0])
+ assert.deepEqual(child[3],{op:'MAJ',a:11,b:6,c:11})
+ assert.equal(child[4].a,12)
+ assert.deepEqual(parent,before)
 })

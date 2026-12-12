@@ -9,6 +9,8 @@ try{
   const path=new URL(route.request().url()).pathname
   return route.fulfill({path:'dist'+(path==='/'?'/index.html':path)})
  })
+ // Fix the population for a reproducible export fixture.
+ await page.addInitScript(()=>{crypto.getRandomValues=a=>{a[0]=29;return a}})
  await page.goto('https://relay.test/')
  const tap=s=>page.locator(s).tap()
  await page.waitForSelector('#probe button')

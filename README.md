@@ -2,7 +2,7 @@
 
 [Open the lab](https://aieatassam.github.io/battle-robot-evolution/) · [Experiment data](experiments/league.jsonl) · [Developer handoff](handoff.md)
 
-Can a circuit remember which way to turn when its sensors go dark? Watch 32 simulated sumo robots compete, pause a replay and inspect the signals that drove each wheel. Everything runs in your browser. No API keys or accounts required.
+Can a circuit remember which way to turn when a rival leaves its field of view? Watch 32 simulated sumo robots compete, pause a replay and inspect the signals that drove each wheel. Everything runs in your browser. No API keys or accounts required.
 
 ![A sumo replay with the evolution dashboard and gene archive](experiments/arena.png)
 
@@ -14,13 +14,21 @@ Can a circuit remember which way to turn when its sensors go dark? Watch 32 simu
 4. Inspect the gene archive. A positive value estimates how much worse a defeated robot did when one of its traits was replaced with its rival's equivalent.
 5. Save a JSON checkpoint before starting another run. Autosave is local to this browser.
 
-Four groups evolve in a web worker. Winners survive, while a tournament among their offspring decides who takes each vacated slot. Siblings face the same three controllers on matched chassis, from both starting positions. Some mutations introduce paired registers. A directional memory probe nominates a candidate for sibling trials. Only survival determines a battle winner. Every fifth round, survivors with the longest streaks migrate. Rapier handles collisions and wheel impulses. Motors and batteries use simplified models.
+Four groups evolve in a web worker. Winners survive, while a tournament among their offspring decides who takes each vacated slot. Siblings face the same three controllers on matched chassis, from both starting positions. New browser runs default to random wiring. Choose Reference circuit for founders derived from the original pursuit controller. Mutations change pins, replace gates or duplicate small connected groups. Motor response differences guide sibling nominations. Only survival determines a battle winner. Every fifth round, survivors with the longest streaks migrate. Rapier handles collisions and wheel impulses. Motors and batteries use simplified models.
 
 ## Survival rules
 
 A circular wall holds the entire chassis inside the arena. There is no time limit. A battery reaching zero or structural failure ends a life. If both shut down together, two unrelated founders replace them. A surviving parent gets one offspring slot. Its sibling trials use separate simulation copies. Only trial wins count towards the primary selection criterion. Cost and control affect which replay is featured.
 
-Steady contact causes no wear. New impacts above a compliance threshold dissipate energy based on relative normal speed and effective mass. Armour trades added mass for reduced hull loss. Hull damage reduces available torque. Every four simulated seconds an abstract arena surge temporarily reduces drive and drains charge. Insulation shortens that disruption. These are simplified game models with no measured material calibration.
+Steady contact causes no wear. New impacts above a compliance threshold dissipate energy based on relative normal speed and effective mass. Armour trades added mass for reduced hull loss. Hull damage reduces available torque. Each forward sensor covers 100 degrees with a ten-degree overlap and six-metre range. Detection follows geometry. No scripted electrical shocks or timed outages occur.
+
+The two virtual drives share a resistive supply. Drive current depends on speed, commanded direction, charge and winding resistance. Copper losses heat the windings. Thermal insulation adds mass and slows cooling. Replay readings show bus voltage, total current and estimated winding temperature. One charge unit represents 20 J. The [motor equations](https://ctms.engin.umich.edu/CTMS/index.php?example=MotorSpeed&section=SystemModeling) are simplified to a quasi-static model. Wheel slip, switching, sensing, battery chemistry, charging and structural wear remain approximations. The parameters have no hardware calibration.
+
+## Random founders
+
+Run `node natural.mjs` to reproduce the [three populations](experiments/natural.jsonl). The history test compares outputs at equal ticks with matching current inputs and different preceding cues. The stricter directional test measures correct turns after a cue disappears. Neither test awards survival. The evidence field records paired debut outcomes with and without the transferred trait. After six rounds, 50 of 96 controllers responded to earlier cues, down from 64 at founding. Of 81 controllers with connected state, none exceeded six correct turns in twelve recall trials. Of 154 matched debuts, a donor trait changed 25 non-wins into wins and 3 wins into non-wins. The remaining 126 kept their win status. These short runs show useful transfers and declining history dependence. They provide no evidence of improved directional recall.
+
+All older studies below predate the shared supply and geometry-only direction sensing.
 
 ## Testing strategies against shortcuts
 
@@ -28,9 +36,9 @@ The sibling tournament follows the historical opponent idea in [Rosin and Belew]
 
 For every brood, 14 sensor histories identify circuits that send identical wheel commands. At most three distinct candidates compete, including the inherited design. Matching equipment and starting conditions isolate circuit effects. A double shutdown earns neither side a win. Ties use the worst remaining-charge margin, then total margin, then fewer IC packages. No behavior is banned simply for being easy to describe.
 
-Starting distances and sensor outages vary across battles. Larger batteries add mass. Damage lowers delivered torque without directly lowering commanded current. In the [fixed-policy audit](experiments/audit-after.json), a half-power spinner won 15/16 against full-power founders but 0/16 with both sides at half power. The [previous audit](experiments/audit-before.json) used the earlier physics. Low drive power remains a valid source of endurance and matched tests limit its influence on circuit selection.
+Starting distances vary across battles. Larger batteries add mass. Damage lowers delivered torque without directly lowering commanded current. In the [fixed-policy audit](experiments/audit-after.json), a half-power spinner won 15/16 against full-power founders but 0/16 with both sides at half power. The [previous audit](experiments/audit-before.json) used the earlier physics. Low drive power remains a valid source of endurance and matched tests limit its influence on circuit selection.
 
-### Eight-round comparison
+### Historical eight-round comparison
 
 Three populations (seeds 19, 73 and 211) ran for eight rounds each. The longest-streak survivor in each group played eight held-out founders with distinct response signatures, plus four constant policies, from both positions on standard chassis. All selection conditions used the same updated physics.
 

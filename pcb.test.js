@@ -55,3 +55,13 @@ test('in-browser checks block missing decoupling, changed filters and incorrect 
  layout.components.find(p=>p.ref==='D1').pins.reverse()
  assert.equal(run()[0],false)
 })
+
+import {start} from './evolution.js'
+test('random founder boards retry congested nets and still pass all checks',()=>{
+ const bots=start(29,{randomWiring:1}).pools.flat()
+ for(const id of [11,24,26,31]){
+  const gates=bots[id-1].gates
+  const {layout,routing}=design(gates)
+  assert.deepEqual(preflight(gates,layout,routing).map(c=>c.ok),[true,true,true])
+ }
+})

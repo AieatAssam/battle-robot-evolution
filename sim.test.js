@@ -75,7 +75,7 @@ test('opposed wheel commands turn about the axle without propelling the chassis'
 });
 
 test('wheel grip limits acceleration and Rapier contact drives wear', () => {
-  const drive = { ...spin, gates: spin.gates.map((gate) => ({ ...gate, op: 'BUF' })) };
+  const drive = { ...spin, mass:.5, gates: spin.gates.map((gate) => ({ ...gate, op: 'BUF' })) };
   const contact = inputs.indexOf('contact');
   const fullGrip = fight(drive, drive, () => 0.5, true);
   const lowGrip = fight({ ...drive, grip: 0.5 }, drive, () => 0.5, true);
@@ -87,13 +87,13 @@ test('wheel grip limits acceleration and Rapier contact drives wear', () => {
   assert.ok(fight(spin, spin, () => 0.5).stats.every(({ damage }) => damage === 0));
 });
 
-test('brief occlusions mask only the directional signals', () => {
+test('a visible rival stays detectable during prolonged face-to-face contact', () => {
   const drive = { ...spin, gates: spin.gates.map((gate) => ({ ...gate, op: 'BUF' })) };
   const { frames } = fight(drive, drive, () => 0.5, true);
   const sensors = (step) => frames[step / 2][0].signals.slice(0, 3);
   assert.deepEqual(sensors(16), [true, true, true]);
-  assert.deepEqual(sensors(18), [false, false, true]);
-  assert.deepEqual(sensors(22), [false, false, true]);
+  assert.deepEqual(sensors(18), [true, true, true]);
+  assert.deepEqual(sensors(22), [true, true, true]);
   assert.deepEqual(sensors(24), [true, true, true]);
 });
 

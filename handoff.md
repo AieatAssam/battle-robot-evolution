@@ -18,7 +18,7 @@ Use cheap agents for isolated modules and tests, mid tier for integration, top t
 
 ## Experiment notes
 
-Run node benchmark.mjs 15 for the three-seed study. See README.md and experiments/. cognition.js tests paired histories and introduces paired sequential variants. Signal traces sample at half the logic frequency and can miss short pulses. sim.js models contact impulses, traction, motor loading and a six-tick directional blackout. The fifth fight argument resets only the first controller for the ablation study. Legacy version 2 saves retain genomes but outcomes change under the new physics and synchronous semantics. Future comparisons should randomize blackout duration and vary the held-out opponents. Identify overfitting before increasing memory rewards.
+Run node benchmark.mjs 15 for the three-seed study. See README.md and experiments/. cognition.js tests paired histories and generates random wiring and general mutations. Signal traces sample at half the logic frequency and can miss short pulses. sim.js models contact impulses, traction, motor loading and overlapping sensor sectors. The fifth fight argument resets only the first controller for the ablation study. Legacy version 2 saves retain genomes but outcomes change under the new physics and synchronous semantics. Future comparisons should randomize blackout duration and vary the held-out opponents. Identify overfitting before increasing memory rewards.
 
 ## Hardware bench and Pages checks
 
@@ -34,6 +34,12 @@ energy.js conserves a finite shared reserve. Charging status replaces the former
 
 ## Paired selection
 
-league.js runs three matched-chassis opponent pairs, preserving the winner-only reproduction rule. diversity.js deduplicates candidate motor responses before and after inheritance. The hall array is optional in v2 saves and stores up to 16 detached snapshots. Worker metrics describe completed rounds. The sibling record belongs to the featured replay. The tests include seat bias, distinctness, stale archive validation and early stopping on repeated mutations. Battery capacity adds mass, and grip, damage and sensor occlusions changed since the historical benchmarks.
+league.js runs three matched-chassis opponent pairs, preserving the winner-only reproduction rule. diversity.js deduplicates candidate motor responses before and after inheritance. The hall array is optional in v2 saves and stores up to 16 detached snapshots. Worker metrics describe completed rounds. The sibling record belongs to the featured replay. The tests include seat bias, distinctness, stale archive validation and early stopping on repeated mutations. Battery capacity adds mass, and grip, damage and sensor geometry changed since the historical benchmarks.
 
 Run node audit.mjs and node generalization.mjs. See README for controls. The league-control run swapped only evolution.js for f97d4bf. The single-leg run alternated sides across the three opponents, one bout apiece. The paired version increased diversity but also lost more often against constants. Next run a fresh, larger panel with previously unseen seeds and compare win, draw and loss counts separately. Avoid tuning against the reported panel.
+
+## Random wiring and drive model
+
+Browser founders default to random wiring. Pass {randomWiring:1} to start for equivalent experiments. Omission preserves reference founders for legacy scripts and v2 saves. A saved boolean also controls replacement founders. Previous checkpoints load under the new physics and outcomes may change. drive.js computes load-dependent voltage, back EMF, copper heat and cooling. Insulation now means thermal insulation. Measured constants and physical validation are absent. No scripted outages or shocks. The LED board remains a logic demonstration only.
+
+Run node natural.mjs for the random-founder study. Compare history-dependent outputs, directional recall, distinct commands and paired debut evidence separately. Check longer runs on independent seeds before concluding useful memory evolved. A preliminary draw-favouring selector increased held-out losses and was discarded.

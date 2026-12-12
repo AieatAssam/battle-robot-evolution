@@ -1,7 +1,7 @@
 import {remember,selectSibling,fixedPolicy,packageCount} from './league.js'
 import {debut,sampleArchive,validEvidence} from './evidence.js'
 import {makeCircuit,mutateCircuit,ops} from './logic.js'
-import {probe} from './cognition.js'
+import {probe,randomCircuit} from './cognition.js'
 import {fight} from './sim.js'
 import {traits,parts,harvest,apply,cone} from './harvest.js'
 export const names=['Kite','Lynx','Pike','Rook','Volt','Moth','Ibex','Wasp']
@@ -10,9 +10,9 @@ export function random(s){
  return ()=>{s.seed=(Math.imul(1664525,s.seed)+1013904223)>>>0;return s.seed/4294967296}
 }
 function founder(s,rng,family,initial={}){
-   const b={id:s.next++,family,wins:0,score:0,gates:makeCircuit(rng)}
+   const b={id:s.next++,family,wins:0,score:0,gates:s.randomWiring?randomCircuit(rng):makeCircuit(rng)}
    for(const k of traits)b[k]=initial[k]??(.5+rng())
-   for(let n=0;n<family%4;n++)mutateCircuit(b.gates,rng)
+   if(!s.randomWiring)for(let n=0;n<family%4;n++)mutateCircuit(b.gates,rng)
    return b
 }
 export function upgrade(s){
@@ -27,7 +27,7 @@ export function upgrade(s){
  return s
 }
 export function start(seed,initial={}){
- const s={version:2,transfers:0,tested:0,won:0,seed,origin:seed,next:1,round:0,vault:[],pools:[],history:[]}
+ const s={version:2,randomWiring:!!initial.randomWiring,transfers:0,tested:0,won:0,seed,origin:seed,next:1,round:0,vault:[],pools:[],history:[]}
  const rng=random(s)
  for(let i=0;i<4;i++){
   const pool=[]
@@ -45,7 +45,7 @@ export function valid(s){
  const patch=v=>uint(v.from)&&parts.includes(v.part)&&(traits.includes(v.part)?
   Number.isFinite(v.value)&&v.value>=.5&&v.value<=1.5:
   Array.isArray(v.value)&&v.value.length>0&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))&&new Set(v.value.map(([i])=>i)).size===v.value.length)
- try{return s.version===2&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=32))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=72&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&s.pools.length===4&&s.pools.every(p=>p.length===8&&p.every(b=>(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&uint(b.id)&&uint(b.family)&&b.family<8&&uint(b.wins)&&Number.isFinite(b.score)&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)))}catch{return false}
+ try{return s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=32))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=72&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&s.pools.length===4&&s.pools.every(p=>p.length===8&&p.every(b=>(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&uint(b.id)&&uint(b.family)&&b.family<8&&uint(b.wins)&&Number.isFinite(b.score)&&traits.every(k=>Number.isFinite(b[k])&&b[k]>=.5&&b[k]<=1.5)&&b.gates.length===16&&b.gates.every(gate)))}catch{return false}
 }
 export function metrics(b,t){
  const live=cone(b.gates,14,cone(b.gates,15))
@@ -55,7 +55,7 @@ export function metrics(b,t){
  return {cost,logic,merit:Math.round(40*t.control+20*thrift+20*logic+20*(1-t.damage)-cost/7)}
 }
 // A loss is measured in ticks survived. A winner always ranks above a loss.
-// The 0.24 idle draw and maximum 18 + 6.8 received units bound a life to 3101 ticks.
+// The 0.19125 minimum idle draw and maximum 18 + 6.8 received units bound a life to 3891 ticks.
 export function survival(outcome,i){
  return outcome.winner===i ? 4096+Math.round(1000*outcome.stats[i].energy) : outcome.elapsed
 }

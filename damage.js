@@ -11,8 +11,3 @@ export function impactLoss(speed,mass,other=Infinity,armour=.5){
  const energy=.5*mass*share*share*(speed*speed-.65*.65)
  return energy/(16*mass*armour)
 }
-
-// Fictional arena interference: temporary supply drop, never hull damage.
-export function interference(insulation=.5){
- return Math.round(9/(insulation*insulation))
-}

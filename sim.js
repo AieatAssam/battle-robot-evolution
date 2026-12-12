@@ -1,4 +1,5 @@
-import {totalMass,impactLoss,interference} from './damage.js'
+import {JOULES,driveModel,motorTemp,directionSensors} from './drive.js'
+import {totalMass,impactLoss} from './damage.js'
 import {cone} from './harvest.js';
 import R from '@dimforge/rapier2d-compat';
 import {compile} from './lower.js'
@@ -9,7 +10,6 @@ const ARENA_RADIUS = 5;
 const ROBOT_RADIUS = 0.55;
 const HALF_TRACK = 0.32;
 const GRAVITY = 9.81;
-const MAX_WHEEL_SPEED = 4.2;
 const STEP = 1 / 30;
 
 
@@ -52,7 +52,7 @@ function createRobot(world, genome, x, y, angle) {
     body,
   );
   return {
-    genome, body, collider, mass:totalMass(genome), fault:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
+    genome, body, collider, mass:totalMass(genome), temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
     live: [...cone(genome.gates,14,cone(genome.gates,15))], memory: [], signals: [], wear: 0, switches: 0, control: 0,
     received: 0, charging: false,
   };
@@ -62,7 +62,7 @@ function energy(robot) {
   return robot.battery / (robot.genome.capacity * 12);
 }
 
-function update(robot, dx, dy, distance, step, contact, blindStart, blindLength) {
+function update(robot, dx, dy, distance, step, contact) {
   const { body, genome, memory } = robot;
   const { x, y } = body.translation();
   const angle = body.rotation();
@@ -70,16 +70,14 @@ function update(robot, dx, dy, distance, step, contact, blindStart, blindLength)
   const sin = Math.sin(angle);
   const ahead = cos * dx + sin * dy;
   const side = cos * dy - sin * dx;
-  const sensorPhase = step % 30;
-  const occluded = sensorPhase >= blindStart && sensorPhase < blindStart+blindLength;
-  const detected = !occluded && ahead > -0.2 && distance < 6;
+  const direction=directionSensors(ahead,side,distance)
   const edge = (offset) =>
     Math.hypot(x + 0.9 * cos - offset * sin, y + 0.9 * sin + offset * cos) >
     ARENA_RADIUS - 0.12;
 
   const previous = robot.signals;
   const signals = robot.evaluate([
-    detected && side >= -0.25, detected && side <= 0.25,
+    ...direction,
     distance < 4.25, edge(0.47), edge(-0.47), energy(robot) < 0.25,
     contact, robot.charging, true,
   ], memory);
@@ -91,39 +89,29 @@ function update(robot, dx, dy, distance, step, contact, blindStart, blindLength)
   }
   robot.signals = signals;
 
-  if(step>0&&step%120===0)robot.fault=interference(genome.insulation)
-  else robot.fault=Math.max(0,robot.fault-1)
-  const voltage = Math.min(1, energy(robot) / 0.13) * (robot.fault ? .25 : 1)
   // Lost motor efficiency reduces delivered torque, not commanded current.
   const efficiency = 1-Math.min(1,robot.wear)*.65
   const velocity = body.linvel();
   const advance = velocity.x * cos + velocity.y * sin;
   const slide = velocity.y * cos - velocity.x * sin;
   const spin = body.angvel();
-  const stallForce = 2.5 * genome.power * voltage;
+  const offsets=[HALF_TRACK,-HALF_TRACK]
+  const supply=driveModel(genome,energy(robot),offsets.map(o=>advance-o*spin),
+    signals.slice(-2).map(x=>x?1:-1),robot.temperature)
+  robot.voltage=supply.bus
+  robot.current=supply.current
   const gripImpulse = genome.grip * robot.mass * GRAVITY * STEP / 2;
   const lateral = -slide * robot.mass * 0.25;
-  const wheels = [HALF_TRACK, -HALF_TRACK].map((offset, wheel) => {
-    const command = signals.at(-2 + wheel) ? 1 : -1;
-    const speed = advance - offset * spin;
-    const slip = command * voltage - speed / MAX_WHEEL_SPEED;
-    const force = stallForce * Math.max(-1, Math.min(1, slip));
-    const forward = force * STEP * efficiency;
-    const traction = Math.min(1, gripImpulse / (Math.hypot(forward, lateral) || 1));
-    return {
-      offset, forward, traction,
-      // Motor current draws power at stall. Positive wheel work adds to that load.
-      load: 0.12 * Math.abs(force) + 0.03 * Math.max(0, force * speed * traction),
-    };
-  });
-  // Electrical interference dissipates power even as the drive loses torque.
-  // Tracked turns scrub laterally across the contact patch. Only the
-  // differential portion of tread speed contributes to this loss.
-  const scrub = Math.abs(spin)*HALF_TRACK*robot.mass*genome.grip*.13
-  const requested = STEP * (0.24 + scrub + wheels[0].load + wheels[1].load + (robot.fault ? 1.25 : 0));
+  const wheels = offsets.map((offset,wheel)=>{
+    const forward=supply.forces[wheel]*STEP*efficiency
+    const traction=Math.min(1,gripImpulse/(Math.hypot(forward,lateral)||1))
+    return {offset,forward,traction}
+  })
+  const requested=STEP*supply.watts/JOULES
   const burned = Math.min(robot.battery, requested);
   robot.battery -= burned;
   robot.used += burned;
+  robot.temperature=motorTemp(robot.temperature,supply.copper,STEP*burned/requested,genome.insulation)
 
   for (const { offset, forward, traction } of wheels) {
     const drive = forward * (burned / requested);
@@ -155,7 +143,7 @@ function snapshot(robots, reserve) {
   return robots.map((robot) => ({
     ...robot.body.translation(),
     angle: robot.body.rotation(),
-    energy: energy(robot), integrity:Math.max(0,1-robot.wear), fault:robot.fault>0,
+    energy: energy(robot), integrity:Math.max(0,1-robot.wear), voltage:robot.voltage, current:robot.current, temperature:robot.temperature,
     reserve: reserve / PAD_RESERVE, charging: robot.charging,
     signals: robot.signals.slice(), received:robot.received,
   }));
@@ -179,8 +167,6 @@ export function fight(a, b, rng, record = false, amnesia = false) {
     const radius=1.65+.70*rng()
     const x = Math.cos(heading)*radius
     const y = Math.sin(heading)*radius
-    const blindStart=13+Math.floor(10*rng())
-    const blindLength=3+Math.floor(7*rng())
     const offset = () => (rng() - 0.5) * 0.8;
     const robots = [
       createRobot(world, a, -x, -y, heading + offset()),
@@ -201,8 +187,8 @@ export function fight(a, b, rng, record = false, amnesia = false) {
       const dy = q.y - p.y;
       const distance = Math.hypot(dx, dy);
       if (amnesia) first.memory.length = 0;
-      update(first, dx, dy, distance, step, contact, blindStart, blindLength);
-      update(second, -dx, -dy, distance, step, contact, blindStart, blindLength);
+      update(first, dx, dy, distance, step, contact);
+      update(second, -dx, -dy, distance, step, contact);
       if (reserve > 0 || first.charging || second.charging) reserve = charge(robots, reserve);
       if (record && step % 2 === 0) frames.push(snapshot(robots, reserve));
 

@@ -42,7 +42,7 @@ class MinHeap {
  * Route grid-aligned through-hole signal pads using 0.2 mm traces and 0.6 mm vias.
  * Coordinates and board dimensions are in mm, measured from the top left.
  */
-export function route(pads, width, height) {
+export function route(pads, width, height, priority = new Set()) {
   const tracks = [];
   const vias = [];
   const unrouted = [];
@@ -237,7 +237,7 @@ export function route(pads, width, height) {
   function span(locations) {
     return locations.reduce((sum, location) => sum + gridDistance(locations[0], location), 0);
   }
-  ordered.sort((a, b) => span(a[1]) - span(b[1]));
+  ordered.sort((a, b) => Number(priority.has(b[0])) - Number(priority.has(a[0])) || span(a[1]) - span(b[1]));
 
   for (const [net, locations] of ordered) {
     const owner = netIds.get(net);

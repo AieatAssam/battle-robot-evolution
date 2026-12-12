@@ -1,0 +1,37 @@
+// Illustrative, uncalibrated SI parameters for two virtual brushed drives.
+// The historical battery scale is preserved at 20 J per displayed unit.
+export const JOULES=20
+const K=6/4.2 // equivalent back EMF / tread speed, also force per amp
+export function driveModel(g,soc,speeds,commands,temperature){
+ const voc=5.1+.9*soc
+ const resistance=(6*K/(2.5*g.power))*(1+.0039*(temperature-20))
+ const internal=.15*(1+(1-soc)**2)/g.capacity
+ const duty=Math.min(1,soc/.13)
+ const emf=speeds.map((v,i)=>K*commands[i]*v)
+ // Solve both motors on one bus. A coasting motor draws no reverse current.
+ // Re-solve after excluding either branch above its applied voltage.
+ let bus=voc
+ const aux=.75
+ for(let i=0;i<3;i++){
+  let count=0,sum=0
+  for(const e of emf)if(e<bus*duty){count++;sum+=e}
+  bus=(voc-internal*aux+internal*duty*sum/resistance)/
+      (1+internal*duty*duty*count/resistance)
+ }
+ const amps=emf.map(e=>Math.max(0,(bus*duty-e)/resistance))
+ const current=aux+duty*(amps[0]+amps[1])
+ const forces=amps.map((a,i)=>K*a*commands[i])
+ const copper=resistance*(amps[0]**2+amps[1]**2)
+ return {bus,current,forces,copper,terminal:bus*current,watts:voc*current,
+  internalLoss:internal*current*current,auxiliary:bus*aux}
+}
+export function motorTemp(temp,loss,dt,insulation=1){
+ // Lumped winding temperature. Insulation slows heat exchange with ambient.
+ return temp+dt*(loss-(temp-20)*.35/insulation)/9
+}
+export function directionSensors(ahead,side,distance){
+ // Two overlapping forward sectors, each 100 degrees with a 10 degree overlap.
+ const bearing=Math.atan2(side,ahead)
+ const visible=distance<6&&Math.abs(bearing)<=95*Math.PI/180
+ return [visible&&bearing>=-5*Math.PI/180,visible&&bearing<=5*Math.PI/180]
+}

@@ -1,4 +1,4 @@
-import {tickCircuit,mutateCircuit} from './logic.js'
+import {inputs,mutateCircuit,ops,tickCircuit} from './logic.js'
 import {cone} from './harvest.js'
 
 const registers=new Set(['SET_RESET','TOGGLE','DELAY','RISING','FALLING','PULSE','LATCH','SAMPLE'])
@@ -29,32 +29,53 @@ export function probe(gates){
  return {cells,live:live.size,recall,tracking,recovery,edge,score:response*(.45+.55*memory)}
 }
 
-// Paired mutations let symmetric circuits change together. Sample a register
-// motif on homologous signal paths, preserving the rest of the evolved graph.
-export function variant(parent,rng){
+const pinNames=['a','b','c']
+const unary=new Set(['NOT','BUF','TOGGLE','DELAY','RISING','FALLING','PULSE'])
+const activePins=op=>unary.has(op)?1:['MUX','MAJ'].includes(op)?3:2
+const pick=(rng,n)=>Math.min(n-1,Math.floor(rng()*n))
+const gateCount=16
+
+function randomGate(i,rng){
+ const op=ops[pick(rng,ops.length)]
+ const limit=inputs.length+i
+ const gate={op,a:pick(rng,limit),b:pick(rng,limit)}
+ if(activePins(op)===3)gate.c=pick(rng,limit)
+ return gate
+}
+
+export function randomCircuit(rng=Math.random){
+ return Array.from({length:gateCount},(_,i)=>randomGate(i,rng))
+}
+
+// Copy a gate and up to two of its dependencies to later slots. Preserve
+// external inputs and redirect internal wires to the corresponding copies.
+function duplicate(gates,rng){
+ const source=pick(rng,gates.length-2)
+ const slots=[...cone(gates,source)].sort((a,b)=>b-a).slice(0,Math.min(3,gates.length-2-source)).reverse()
+ const size=slots.length
+ const start=source+1+pick(rng,gates.length-1-source-size)
+ const copies=new Map(slots.map((index,offset)=>[inputs.length+index,inputs.length+start+offset]))
+ for(const [offset,index] of slots.entries()){
+  const gate={...gates[index]}
+  for(const pin of pinNames){
+   if(copies.has(gate[pin]))gate[pin]=copies.get(gate[pin])
+  }
+  gates[start+offset]=gate
+ }
+ const target=gates[start+size+pick(rng,gates.length-start-size)]
+ target[pinNames[pick(rng,activePins(target.op))]]=inputs.length+start+size-1
+}
+
+export function variant(parent,rng=Math.random){
  const gates=structuredClone(parent)
  const draw=rng()
- if(draw<.12){
-  // A gate may select an existing drive input and an alternate
-  // source while power flows. Outputs still reference only earlier wires.
-  const i=rng()<.5?14:15
-  const g=gates[i]
-  gates[i]={op:'MUX',a:7,b:Math.floor(rng()*(9+i)),c:rng()<.5?g.a:g.b}
- }else if(draw<.37){
-  const i=[2,5,7,9,11][Math.floor(rng()*5)]
-  const op=['SET_RESET','SAMPLE','DELAY','LATCH'][Math.floor(rng()*4)]
-  const offset=rng()<.8?0:1
-  for(let j=0;j<2;j++){
-   const a=j^offset
-   gates[i+j]={op,a,b:op==='SET_RESET'?1-a:gates[i+j].b}
-  }
+ if(draw<.2){
+  duplicate(gates,rng)
+ }else if(draw<.4){
+  const i=pick(rng,gates.length)
+  gates[i]=randomGate(i,rng)
  }else{
-  // Avoid spending most mutation attempts on disconnected or unused pins.
-  const before=JSON.stringify(parent)
-  for(let n=0;n<5;n++){
-   mutateCircuit(gates,rng)
-   if(JSON.stringify(gates)!==before)break
-  }
+  mutateCircuit(gates,rng)
  }
  return gates
 }

@@ -234,9 +234,6 @@ function drawBot(g, bot, trait, color, dark, index, position) {
   rectangle(g, -42, -41, 84, 80, 20, 'rgba(0, 0, 0, .7)')
   g.restore()
 
-  if(bot.fault){
-    g.strokeStyle='#ffe57c';g.lineWidth=4;g.beginPath();g.arc(0,0,58,0,Math.PI*2);g.stroke()
-  }
   drawTreads(g, position, grip, wide)
 
   const outline = wide

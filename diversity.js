@@ -1,4 +1,4 @@
-import {probe, variant} from './cognition.js'
+import {variant} from './cognition.js'
 import {tickCircuit} from './logic.js'
 
 function sensors({left=false, right=false, near=false, edgeL=false, edgeR=false,
@@ -45,24 +45,54 @@ export function behavioralKey(gates){
 
 const attempts=12
 
+function distance(a,b){
+ let count=0
+ for(let i=0;i<a.length;i++)count+=Number(a[i]!==b[i])
+ return count
+}
+
 export function diverseBrood(parentGates,rng=Math.random){
- const visited=new Set([behavioralKey(parentGates)])
- let strongest,exploration
+ const parentKey=behavioralKey(parentGates)
+ const visited=new Set([parentKey])
+ const candidates=[]
  for(let i=0;i<attempts;i++){
   const gates=variant(parentGates,rng)
   const key=behavioralKey(gates)
   if(visited.has(key))continue
   visited.add(key)
-  const candidate={gates,score:probe(gates).score}
-  if(!strongest||candidate.score>strongest.score){
-   exploration??=strongest
-   strongest=candidate
-  }else{
-   exploration??=candidate
-  }
+  candidates.push({gates,key,distance:distance(key,parentKey)})
  }
  const brood=[parentGates]
- if(strongest)brood.push(strongest.gates)
- if(exploration)brood.push(exploration.gates)
+ if(!candidates.length)return brood
+
+ // Pick the furthest response from the parent, then maximize distance to
+ // the closer of the two already selected responses.
+ const first=candidates.reduce((best,candidate)=>candidate.distance>best.distance?candidate:best)
+ brood.push(first.gates)
+ let second,bestDistance=0
+ for(const candidate of candidates){
+  const separation=Math.min(candidate.distance,distance(candidate.key,first.key))
+  if(separation<=bestDistance)continue
+  second=candidate
+  bestDistance=separation
+ }
+ if(second)brood.push(second.gates)
  return brood
+}
+
+// At the same tick, vary a past sensor history but hold the last inputs
+// identical. Compare actual outputs, so free-running clocks alone cannot pass.
+export function historyDependent(gates){
+ const seen=new Map()
+ for(const episode of episodes){
+  const memory=[]
+  for(const [tick,sample] of episode.entries()){
+   const signals=tickCircuit(gates,sample,memory)
+   const key=tick+'|'+sample.join(',')
+   const command=Number(signals[23])*2+Number(signals[24])
+   if(seen.has(key)&&seen.get(key)!==command)return true
+   seen.set(key,command)
+  }
+ }
+ return false
 }

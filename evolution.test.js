@@ -20,3 +20,16 @@ test('checkpoint, replay, migration and survival',async()=>{
  assert.ok(!valid(copy))
  console.log('vault',s.vault.length,s.history)
 })
+
+test('random founders retain wiring mode across saves while old saves remain valid',()=>{
+ const s=start(29,{randomWiring:1})
+ assert.equal(s.randomWiring,true)
+ assert.deepEqual(s,start(29,{randomWiring:1}))
+ assert.equal(new Set(s.pools.flat().map(b=>JSON.stringify(b.gates))).size,32)
+ assert.ok(valid(JSON.parse(JSON.stringify(s))))
+ assert.notDeepEqual(s.pools[0][0].gates,start(29).pools[0][0].gates)
+ s.randomWiring='yes'
+ assert.ok(!valid(s))
+ delete s.randomWiring
+ assert.ok(valid(s))
+})

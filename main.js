@@ -11,12 +11,12 @@ function download(name,text){
  a.href=URL.createObjectURL(new Blob([text],{type:'application/octet-stream'}))
  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
-function begin(load,initial={},seed){
+function begin(load,initial={randomWiring:1},seed){
  clearLayout()
  worker?.terminate()
  worker=new Worker(new URL('./worker.js',import.meta.url),{type:'module'})
  busy=true;frames=[];best=null;state=null;until=0;pause(false)
- for(const id of ['patterns','fixed','hall','trialWins'])$(id).textContent='–'
+ for(const id of ['patterns','dependent','recall','fixed','hall','trialWins'])$(id).textContent='–'
  $('legs').replaceChildren()
  $('challenge').textContent='Comparing circuits on identical chassis…'
  $('result').hidden=true;$('duel').replaceChildren();$('probe').replaceChildren()
@@ -49,6 +49,7 @@ function begin(load,initial={},seed){
   }
   if(data.memory){
    $('recall').textContent=data.memory.strong+'/32'
+   $('dependent').textContent=data.memory.dependent+'/32'
    $('memoryTrend').innerHTML='<polyline fill="none" stroke="#43dfeb" stroke-width="2" points="'+data.memory.history.map((v,i)=>[i*5+2,49-v*1.4].join(',')).join(' ')+'"/>'
   }
   const rows=Object.entries(state.evidence??{})
@@ -87,7 +88,7 @@ function begin(load,initial={},seed){
    $('seek').max=frames.length-1
    $('match').textContent='REPLAY  /  R'+best.round+'  ·  GROUP '+(best.island+1)
    $('vault').textContent=best.w===null?'Both shut down. Two new founders enter the population.':'Round '+best.round+' · '+(best.donor?'Robot '+best.donor.from+' donated '+best.donor.part+' (+'+best.donor.gain+')'+'. ':'No new donation. ')+(best.graft?'Child '+best.child+' inherited '+best.graft.part+' (replay +'+best.graft.delta+')'+' from '+best.graft.from+'.':'Child '+best.child+' used mutation alone.')
-   $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><div id="hull'+j+'" class="hull"></div><small>Armour '+b.armour.toFixed(2)+' · Insulation '+b.insulation.toFixed(2)+'<br>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small><div class="pickup" id="pickup'+j+'"></div></article>').join('')
+   $('duel').innerHTML=best.bots.map((b,j)=>'<article><div class="row">'+label(b)+'<small id="pct'+j+'"></small></div><progress id="bar'+j+'" max="1"></progress><div id="hull'+j+'" class="hull"></div><div class="hull" id="supply'+j+'"></div><small>Armour '+b.armour.toFixed(2)+' · Thermal insulation '+b.insulation.toFixed(2)+'<br>Cost '+best.m[j].cost+' · Drive '+b.power.toFixed(2)+' · Logic '+best.m[j].logic.toFixed(2)+'</small><div class="pickup" id="pickup'+j+'"></div></article>').join('')
    best.bots.forEach((b,i)=>$('bot').options[i].text=label(b))
    gates();paint()
   }
@@ -110,7 +111,7 @@ function gates(){
  const circuit=board(selected().gates)
  const {nands,ffs}=circuit.network
  $('parts').textContent=nands.length+' NAND gates · '+ffs.length+' flip-flops · '+circuit.parts.filter(p=>p.ref.startsWith('U')).length+' DIP chips'
- $('report').textContent=report.cells+' active memory cells · '+report.recall+'/12 recall · '+report.recovery+'/12 reversals'
+ $('report').textContent=report.cells+' connected memory cells · '+report.recall+'/12 recall · '+report.recovery+'/12 reversals'
  $('probe').replaceChildren(...selected().gates.map((g,i)=>{
   const el=document.createElement('button');el.textContent=g.op
   el.onclick=()=>{chosen=i;paint()};return el
@@ -126,7 +127,7 @@ function paint(){
  $('padReserve').textContent='Pad '+Math.round(pair[0].reserve*100)+'% · '+(index/15).toFixed(1)+' s'
  pair.forEach((p,j)=>{
   $('pickup'+j).textContent=(p.charging?'Charging':'Collected')+' +'+p.received.toFixed(2)
-  $('pct'+j).textContent=Math.round(p.energy*100)+'%';$('bar'+j).value=p.energy;$('hull'+j).textContent='Hull '+Math.round(100*p.integrity)+'%'+(p.fault?' · Surge':'')})
+  $('pct'+j).textContent=Math.round(p.energy*100)+'%';$('bar'+j).value=p.energy;$('hull'+j).textContent='Hull '+Math.round(100*p.integrity)+'%'+ ' · '+p.temperature.toFixed(1)+' °C';$('supply'+j).textContent=p.voltage.toFixed(2)+' V · '+p.current.toFixed(2)+' A'})
  const signals=pair[$('bot').selectedIndex].signals
  const g=selected().gates[chosen],name=n=>inputs[n]??'G'+(n-8)
  Array.from($('probe').children).forEach((el,j)=>el.className=(signals[j+9]?'on ':'')+(j===chosen?'selected':''))

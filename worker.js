@@ -1,4 +1,4 @@
-import {behavioralKey} from './diversity.js'
+import {historyDependent,behavioralKey} from './diversity.js'
 import {fixedPolicy} from './league.js'
 const constants=new Set([0,1,2,3].map(i=>behavioralKey(fixedPolicy(i))))
 import {probe} from './cognition.js'
@@ -24,5 +24,5 @@ self.onmessage=async({data})=>{
  state.recallHistory??=[]
  state.recallHistory.push(strong)
  if(state.recallHistory.length>60)state.recallHistory.shift()
- postMessage({diversity,memory:{strong,history:state.recallHistory},state,best,frames:data.show&&!data.first?replay(best):null})
+ postMessage({diversity,memory:{dependent:state.pools.flat().filter(b=>historyDependent(b.gates)).length,strong,history:state.recallHistory},state,best,frames:data.show&&!data.first?replay(best):null})
 }
