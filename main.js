@@ -21,6 +21,7 @@ function begin(load,initial={randomWiring:1},seed){
  busy=true;frames=[];best=null;state=null;until=0;pause(false)
  for(const id of ['patterns','dependent','recall','fixed','hall','trialWins'])$(id).textContent='–'
  $('legs').replaceChildren()
+ $('proof').textContent=''
  $('challenge').textContent='Comparing circuits on identical chassis…'
  $('result').hidden=true;$('duel').replaceChildren();$('probe').replaceChildren()
  $('match').textContent='Simulating first battles…'
@@ -70,6 +71,7 @@ function begin(load,initial={randomWiring:1},seed){
   if(data.frames){
    best=data.best;frames=data.frames;index=0;until=0
    $('trialWins').textContent=best.w===null?'–':best.trialWins+'/6 wins'
+   $('proof').textContent=best.w===null?'':best.contested+' contested wins · '+best.decisive+' sensing-dependent · '+best.independent+' held without charging'
    const tactic=['reverse','clockwise spin','counterclockwise spin','forward'][best.mode]
    $('challenge').textContent=best.w===null?'Double shutdown. Neither robot reproduced.':
      'Round '+best.round+' · Child '+best.child+' · '+best.tested+' distinct candidate'+(best.tested===1?'':'s')+' · Fixed tactic · '+tactic+'.'

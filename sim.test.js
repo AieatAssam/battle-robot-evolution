@@ -149,3 +149,12 @@ test('longer chassis meet earlier when driven head-on from identical starts',()=
  const short=firstContact(.5),long=firstContact(1.5)
  assert.ok(long>0&&short>long)
 })
+
+test('empty-pad controls preserve physical contact and remove cues from one side only',()=>{
+ const drive={...spin,gates:spin.gates.map(g=>({...g,op:'BUF'}))}
+ const bout=fight(drive,drive,()=>.5,true,false,{emptyPad:true,maskRival:1})
+ assert.ok(bout.stats.every(s=>s.received===0&&s.challenged))
+ assert.ok(bout.frames.some(([a])=>a.signals[6]))
+ assert.ok(bout.frames.every(([,b])=>[0,1,2,6,7].every(i=>!b.signals[i])))
+ assert.ok(bout.stats.every(s=>s.damage>0))
+})

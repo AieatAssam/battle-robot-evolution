@@ -1,6 +1,6 @@
 export const PAD_RADIUS = 1.4;
-export const PAD_RESERVE = 8;
-export const PAD_RATE = 2.5;
+export const PAD_RESERVE = 2;
+export const PAD_RATE = 0.75;
 export const PAD_EFFICIENCY = 0.85;
 
 export function transferEnergy(reserve, step, robots) {

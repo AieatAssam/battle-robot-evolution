@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PAD_EFFICIENCY, PAD_RADIUS, PAD_RESERVE, transferEnergy } from './energy.js';
+import { PAD_RATE, PAD_EFFICIENCY, PAD_RADIUS, PAD_RESERVE, transferEnergy } from './energy.js';
 import { inputs } from './logic.js';
 import { fight, init } from './sim.js';
 
@@ -12,8 +12,8 @@ test('the transfer ceiling is shared equally regardless of robot order', () => {
   const second = { ...robot, y: -PAD_RADIUS };
   const transfer = transferEnergy(PAD_RESERVE, 1, [first, second]);
   assert.deepEqual(transfer, transferEnergy(PAD_RESERVE, 1, [second, first]));
-  close(transfer.reserve, 5.5);
-  transfer.received.forEach((amount) => close(amount, 1.25 * PAD_EFFICIENCY));
+  close(transfer.reserve, PAD_RESERVE - PAD_RATE);
+  transfer.received.forEach((amount) => close(amount, PAD_RATE / 2 * PAD_EFFICIENCY));
 });
 
 test('charging respects battery headroom and excludes disabled or distant robots', () => {

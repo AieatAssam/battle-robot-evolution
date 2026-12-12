@@ -30,19 +30,29 @@ export function packageCount(gates){
  return Math.ceil(nands.length/4)+Math.ceil(ffs.length/2)
 }
 
-// Compare wins first, then the worst survival margin. An efficient single
+// Compare wins first, then earned contest and sensing credits. A single
 // victory cannot outweigh repeated failures. Equal trials prefer fewer chips.
-export function rankTrials(results,packages){
+export function rankTrials(results,packages,{contested=0,decisive=0,independent=0}={}){
  const margins=results.map(({winner,stats},j)=>{
   const side=j%2
   return winner===null?0:winner===side?stats[side].energy:-stats[1-side].energy
  })
  return [results.filter((r,j)=>r.winner===j%2).length,
-  Math.min(...margins),margins.reduce((x,y)=>x+y,0),-packages]
+  contested,decisive,independent,Math.min(...margins),margins.reduce((x,y)=>x+y,0),-packages]
 }
 export function compareTrials(a,b){
  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]-b[i]
  return 0
+}
+
+// Replay only wins. A pad-dependent result cannot earn sensing credit.
+// Both controls keep the rival, starting pose and charge identical.
+export function verifyWin(result,side,rerun){
+ if(result.winner!==side)return {independent:0,decisive:0}
+ const drewPower=result.stats.some(s=>s.received>0)
+ if(drewPower&&rerun({emptyPad:true}).winner!==side)return {independent:0,decisive:0}
+ const masked=rerun({emptyPad:true,maskRival:side})
+ return {independent:1,decisive:Number(masked.winner!==side)}
 }
 
 export function selectSibling(child,graft,rivals,rng,play){
@@ -57,14 +67,23 @@ export function selectSibling(child,graft,rivals,rng,play){
   const key=behavioralKey(b.gates)
   if(visited.has(key))continue
   visited.add(key)
+  let independent=0,decisive=0,contested=0
   const trials=rivals.flatMap((opponent,j)=>{
    // Give both sides the offspring's exact physical traits.
    const other={...b,gates:opponent}
-   return [play(b,other,seeds[j]),play(other,b,seeds[j])]
+   return [[b,other],[other,b]].map(([left,right],side)=>{
+    const run=options=>play(left,right,seeds[j],options)
+    const result=run()
+    const proof=verifyWin(result,side,run)
+    independent+=proof.independent
+    decisive+=proof.decisive
+    if(proof.independent&&result.stats[side].challenged)contested++
+    return result
+   })
   })
-  const rank=rankTrials(trials,packageCount(b.gates))
+  const rank=rankTrials(trials,packageCount(b.gates),{contested,decisive,independent})
   const cmp=best?compareTrials(rank,best.rank):1
-  if(cmp>0||cmp===0&&rng()<.5)best={bot:b,rank,record:trials.map((r,i)=>r.winner===null?'D':r.winner===i%2?'W':'L').join('')}
+  if(cmp>0||cmp===0&&rng()<.5)best={bot:b,rank,independent,decisive,contested,record:trials.map((r,i)=>r.winner===null?'D':r.winner===i%2?'W':'L').join('')}
  }
- return {selected:best.bot,trialWins:best.rank[0],record:best.record,tested:visited.size}
+ return {selected:best.bot,contested:best.contested,independent:best.independent,decisive:best.decisive,trialWins:best.rank[0],record:best.record,tested:visited.size}
 }

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {fixedPolicy,rankTrials,compareTrials,remember,selectSibling} from './league.js'
+import {verifyWin,fixedPolicy,rankTrials,compareTrials,remember,selectSibling} from './league.js'
 import {start,random,valid} from './evolution.js'
 import {traits} from './harvest.js'
 import {behavioralKey} from './diversity.js'
@@ -48,4 +48,29 @@ test('reversing seats stops a first-slot advantage from counting as two wins',()
  const {trialWins,record}=selectSibling(parent,null,[0,1,2].map(fixedPolicy),random({seed:34}),()=>outcome(0))
  assert.equal(record,'WLWLWL')
  assert.equal(trialWins,3)
+})
+
+test('contested and sensing-dependent wins beat scavenged margins only at equal wins',()=>{
+ const scavenger=rankTrials([outcome(0,.9),outcome(null)],1)
+ const sensed=rankTrials([outcome(0,.01),outcome(null)],20,{decisive:1,independent:1})
+ const contested=rankTrials([outcome(0,.01),outcome(null)],20,{contested:1,independent:1})
+ const two=rankTrials([outcome(0),outcome(1)],20)
+ assert.ok(compareTrials(sensed,scavenger)>0)
+ assert.ok(compareTrials(contested,sensed)>0)
+ assert.ok(compareTrials(two,contested)>0)
+})
+test('a win lost without charging cannot earn credit, and only the candidate is masked',()=>{
+ for(const side of [0,1]){
+  const win=outcome(side)
+  win.stats[side].received=.1
+  assert.deepEqual(verifyWin(win,side,()=>outcome(null)),{independent:0,decisive:0})
+  const runs=[]
+  const proof=verifyWin(win,side,options=>{
+   runs.push(options)
+   return options.maskRival===side?outcome(1-side):outcome(side)
+  })
+  assert.deepEqual(runs,[{emptyPad:true},{emptyPad:true,maskRival:side}])
+  assert.deepEqual(proof,{independent:1,decisive:1})
+  assert.deepEqual(verifyWin(outcome(null),side,()=>assert.fail()),{independent:0,decisive:0})
+ }
 })

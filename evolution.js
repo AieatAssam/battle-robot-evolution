@@ -54,7 +54,7 @@ export function metrics(b,t){
  return {cost,logic,merit:Math.round(40*t.control+20*thrift+20*logic+20*(1-t.damage)-cost/7)}
 }
 // A loss is measured in ticks survived. A winner always ranks above a loss.
-// The 0.19125 minimum idle draw and maximum 18 + 6.8 received units bound a life to 3891 ticks.
+// The 0.19125 minimum idle draw and maximum 18 + 1.7 received units bound a life to 3091 ticks.
 export function survival(outcome,i){
  return outcome.winner===i ? 4096+Math.round(1000*outcome.stats[i].energy) : outcome.elapsed
 }
@@ -95,12 +95,12 @@ export function advance(s,onGroup){
     return survival(result,j)
    }
    const donor=harvest(a,l,t,s.vault,bot=>trial(1-w,bot))
-   const candidate=donor??(s.vault.length&&rng()<.35?sampleArchive(s,pick,rng):null)
+   const candidate=donor??(s.vault.length&&rng()<.10?sampleArchive(s,pick,rng):null)
    let graft
    if(candidate){
     const hybrid=apply(structuredClone(a),candidate)
     const delta=trial(w,hybrid)-survival(outcome,w)
-    if(delta>=0&&JSON.stringify(hybrid)!==JSON.stringify(a)){
+    if((donor?delta>=0:delta>0)&&JSON.stringify(hybrid)!==JSON.stringify(a)){
      graft={...candidate,delta}
     }
    }
@@ -114,15 +114,15 @@ export function advance(s,onGroup){
    const mode=(s.round+island+i/2)%4
    const currentRival=pick(current[(island+1)%4])
    const past=s.hall.length?pick(s.hall).gates:pick(current[(island+2)%4])
-   const {selected,trialWins,record,tested}=selectSibling(child,graft,
-    [currentRival,past,fixedPolicy(mode)],rng,(left,right,seed)=>fight(left,right,random({seed})))
+   const {selected,trialWins,record,tested,contested,independent,decisive}=selectSibling(child,graft,
+    [currentRival,past,fixedPolicy(mode)],rng,(left,right,seed,options)=>fight(left,right,random({seed}),false,false,options))
    if(selected.controlCopy){
     selected.inherited=true
     s.transfers++
    }else graft=undefined
    p[i+1-w]=selected
    const rank=a.score+Math.min(10,a.wins)*3
-   if(!best||rank>best.rank)best={rank,bots,seed,stats,reason,w,m,island,trialWins,record,tested,mode,donor,graft,child:child.id,offspring:selected,round:s.round}
+   if(!best||rank>best.rank)best={rank,bots,seed,stats,reason,w,m,island,trialWins,record,tested,contested,independent,decisive,mode,donor,graft,child:child.id,offspring:selected,round:s.round}
   }
   onGroup?.(island+1,best)
  }

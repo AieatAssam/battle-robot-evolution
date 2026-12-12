@@ -28,7 +28,7 @@ The two virtual drives share a resistive supply. Drive current depends on speed,
 
 Length, width and corner bevel can mutate or pass from a defeated robot through the same replay-tested archive as circuit fragments. The body panel shows the two competitors and their actual offspring facing forward at one scale. Paint identifies the replay side. The eight vertices of each hull define its drawing, Rapier collision boundary and wall clearance. Width sets the distance between the drive tracks. Armour mass scales with panel area. Tread motion assumes rolling without slip, and the illustrated battery segments indicate capacity bands. This is a planar rigid body with approximate radial wall response and centre-speed wear, without separate suspension or a mechanical packing check.
 
-Run `node morphology.mjs` for the [six-round body study](experiments/morphology.jsonl). In seeds 29, 91 and 337, respectively, mean length fell from 106 to 95 cm, 100 to 90 cm and 101 to 89 cm. The final populations retained 18, 20 and 16 distinct footprints each. Among 21 matched offspring debuts with transferred geometry, one inherited width changed a non-win to a win. The other 20 kept their outcome category. These observations do not establish a general advantage for shorter bodies.
+At revision d0e867f run `node morphology.mjs` for the [six-round body study](experiments/morphology.jsonl). In seeds 29, 91 and 337, respectively, mean length fell from 106 to 95 cm, 100 to 90 cm and 101 to 89 cm. The final populations retained 18, 20 and 16 distinct footprints each. Among 21 matched offspring debuts with transferred geometry, one inherited width changed a non-win to a win. The other 20 kept their outcome category. These observations do not establish a general advantage for shorter bodies.
 
 ## Historical random founders
 
@@ -40,9 +40,19 @@ All older studies below predate the shared supply and geometry-only direction se
 
 The sibling tournament follows the historical opponent idea in [Rosin and Belew](https://pubmed.ncbi.nlm.nih.gov/10021751/). Each generation uses a frozen copy of the starting groups. A current rival, a past survivor and a rotating fixed policy each play both starting positions. Before the archive has entries, a second current rival fills in. Up to 16 distinct historical controllers are kept. These copies can never enter the population as parents.
 
-For every brood, 14 sensor histories identify circuits that send identical wheel commands. At most three distinct candidates compete, including the inherited design. Matching equipment and starting conditions isolate circuit effects. A double shutdown earns neither side a win. Ties use the worst remaining-charge margin, then total margin, then fewer IC packages. No behavior is banned simply for being easy to describe.
+For every brood, 14 sensor histories identify circuits that send identical wheel commands. At most three distinct candidates compete, including the inherited design. Matching equipment and starting conditions isolate circuit effects. A double shutdown earns neither side a win. Wins are primary. At equal wins the following counts break ties in order.
+
+1. Contested wins. The candidate first entered the centre while its rival was present and also won without charging. Simultaneous entry qualifies. Returning repeatedly earns nothing.
+2. Sensing-dependent wins. The candidate won both normally and with an empty pad, then failed to win the empty-pad replay with only its rival direction, proximity and contact signals held low.
+3. Wins retained without charging, including any bout where neither robot drew energy.
+
+These counts can overlap. Remaining ties use worst remaining-charge margin, then total margin and fewer IC packages. Control replays have no effect on the main population or RNG. Masking tests whether signals mattered under a specific condition. It cannot distinguish pursuit from avoidance or prove planning. No behavior is banned simply for being easy to describe.
 
 Starting distances vary across battles. Larger batteries add mass. Damage lowers delivered torque without directly lowering commanded current. In the [fixed-policy audit](experiments/audit-after.json), a half-power spinner won 15/16 against full-power founders but 0/16 with both sides at half power. The [previous audit](experiments/audit-before.json) used the earlier physics. Low drive power remains a valid source of endurance and matched tests limit its influence on circuit selection.
+
+### Competition check
+
+Run `node competition.mjs` for the [matched trials](experiments/competition.jsonl). Each population slot faces one separate founder controller on that founder’s chassis from both sides. Three populations give 192 trials per checkpoint. From founding to round six, wins rose from 96 to 159, empty-pad wins from 91 to 140, sensing-dependent wins from 21 to 27 and contested wins from 1 to 3. All three final contested wins came from one population. The share of wins retained without the pad fell slightly. These are repeated measurements on a small panel, with no comparison against the previous selection rules. They do not establish that active challenges became the dominant strategy.
 
 ### Historical eight-round comparison
 
@@ -58,9 +68,9 @@ The most consistent change was a wider range of responses. Paired trials had mor
 
 ## Energy and donor experiments
 
-The centre pad starts with 8 units per battle. Its 2.5 units per second are shared between present robots, with 85% transfer efficiency. A full battery leaves unused energy on the pad. Only a live robot can collect power. Input 7 carries the previous tick’s charging status. Turning costs energy through a simplified tread scrub term.
+The centre pad starts with 2 units per battle. Its 0.75 units per second are shared between present robots, with 85% transfer efficiency. A full battery leaves unused energy on the pad. Only a live robot can collect power. Input 7 carries the previous tick’s charging status. Even an uncontested pad supplies at most 1.7 stored units.
 
-**Did the donor help?** reports a matched experiment on the first competitive battle of each transfer recipient. The second simulation restores exactly the overwritten parameters or circuit gates. It keeps the same mutations, rival and initial positions. Only the real fight affects survival. For archive draws, two sampled donors compete on the past effect of their trait class, with a small prior and a 25% exploration branch. This evidence is specific to the tested descendants.
+**Did the donor help?** reports a matched experiment on the first competitive battle of each transfer recipient. The second simulation restores exactly the overwritten parameters or circuit gates. It keeps the same mutations, rival and initial positions. Only the real fight affects survival. A useful trait from the direct rival gets first consideration and may pass with a neutral replay. Only when no direct donor is identified does the archive get a 10% draw chance, with a strictly positive replay improvement required. For archive draws, two sampled donors compete on the past effect of their trait class, with a small prior and a 25% exploration branch. This evidence is specific to the tested descendants.
 
 The earlier `node ecology.mjs 19 6` run covered [six rounds](experiments/charging.jsonl). Across 57 debut comparisons, 9 helped win, 3 cost a win and 45 preserved win status. Six of 32 circuits responded to the charging input in a synthetic paired sequence at round six. The featured circuit won two of eight standardized trials in that round. A half-power spinner won seven of eight against full-power founders, down from eight in the [pre-pad run](experiments/pre-pad.jsonl). Saving energy remains a strong strategy. This small test does not establish general gains in intelligence. The featured circuit is tested on a standard chassis. The spinner test intentionally changes power.
 

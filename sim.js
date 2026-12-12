@@ -5,7 +5,7 @@ import {cone} from './harvest.js';
 import R from '@dimforge/rapier2d-compat';
 import {compile} from './lower.js'
 import { inputs } from './logic.js';
-import { PAD_RESERVE, transferEnergy } from './energy.js';
+import { PAD_RADIUS, PAD_RESERVE, transferEnergy } from './energy.js';
 
 const ARENA_RADIUS = 5;
 const GRAVITY = 9.81;
@@ -72,7 +72,7 @@ function update(robot, dx, dy, distance, step, contact) {
   const sin = Math.sin(angle);
   const ahead = cos * dx + sin * dy;
   const side = cos * dy - sin * dx;
-  const direction=directionSensors(ahead,side,distance)
+  const direction=robot.maskRival?[false,false]:directionSensors(ahead,side,distance)
   const edge = (offset) =>
     Math.hypot(x + (robot.shape.halfLength+.38) * cos - offset * sin, y + (robot.shape.halfLength+.38) * sin + offset * cos) >
     ARENA_RADIUS - 0.12;
@@ -80,8 +80,8 @@ function update(robot, dx, dy, distance, step, contact) {
   const previous = robot.signals;
   const signals = robot.evaluate([
     ...direction,
-    distance < 4.25, edge(robot.shape.halfWidth+.06), edge(-robot.shape.halfWidth-.06), energy(robot) < 0.25,
-    contact, robot.charging, true,
+    !robot.maskRival && distance < 4.25, edge(robot.shape.halfWidth+.06), edge(-robot.shape.halfWidth-.06), energy(robot) < 0.25,
+    !robot.maskRival && contact, robot.charging, true,
   ], memory);
   if (step > 0) {
     for (const slot of robot.live) {
@@ -160,7 +160,7 @@ function touching(world,a,b){
  return active
 }
 
-export function fight(a, b, rng, record = false, amnesia = false) {
+export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=false,maskRival}={}) {
   const world = new R.World({ x: 0, y: 0 });
   world.timestep = STEP;
   try {
@@ -174,12 +174,14 @@ export function fight(a, b, rng, record = false, amnesia = false) {
       createRobot(world, a, -x, -y, heading + offset()),
       createRobot(world, b, x, y, heading + Math.PI + offset()),
     ];
+    if(maskRival===0||maskRival===1)robots[maskRival].maskRival=true
     const frames = [];
     let winner=null;
     let reason;
     let elapsed = 0;
     let contact = false;
-    let reserve = PAD_RESERVE;
+    const entered=[false,false]
+    let reserve = emptyPad ? 0 : PAD_RESERVE;
     // Positive idle draw and a finite reserve guarantee termination.
     for (let step = 0; ; step++) {
       const [first, second] = robots;
@@ -188,6 +190,12 @@ export function fight(a, b, rng, record = false, amnesia = false) {
       const dx = q.x - p.x;
       const dy = q.y - p.y;
       const distance = Math.hypot(dx, dy);
+      // First arrival only. Circling in and out cannot farm challenges.
+      const inside=[p.x*p.x+p.y*p.y<=PAD_RADIUS**2,q.x*q.x+q.y*q.y<=PAD_RADIUS**2]
+      for(let j=0;j<2;j++)if(!entered[j]&&inside[j]){
+        entered[j]=true
+        robots[j].challenged=inside[1-j]
+      }
       if (amnesia) first.memory.length = 0;
       update(first, dx, dy, distance, step, contact);
       update(second, -dx, -dy, distance, step, contact);
@@ -219,6 +227,7 @@ export function fight(a, b, rng, record = false, amnesia = false) {
     const stats = robots.map((robot) => ({
       energy: energy(robot),
       damage: Math.min(1, robot.wear),
+      challenged: Boolean(robot.challenged),
       activity: robot.switches / Math.max(1, (elapsed - 1) * robot.live.length),
       control: robot.control / elapsed,
       used: robot.used,
