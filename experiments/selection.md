@@ -35,3 +35,19 @@ node sample-runs.mjs /tmp/hold dist 40 551
 ```
 
 The 40-round checkpoint contains the dashboard samples in its samples field. Results reflect this simulator's approximations and a small set of seeds.
+
+## Mixed starts
+
+The previous tournament cleared memory before every trial. Live encounters carry charge and register bits forward. The historical seats now start after a two-robot approach with an empty pad, using the roaming model. The other four seats still start fresh. A 64-tick mixed sequence lets the duplicate filter distinguish some long pipelines and uncommon input combinations. No points are awarded for the sequence or for retaining memory.
+
+Maximum speed in Chrome, seeds 29, 91 and 337 at round 12. The same held-out panel tested each leader with and without resetting its registers every tick. Counts are pooled over 12 leaders. Pivots use the common chassis panel. The intermediate design warmed both non-fixed opponents and used 256 synthetic steps. That design gave synthetic sequences more weight than natural histories when selecting variants.
+
+| Version | Wins / 96 | Reset wins | Mean depth | Connected gates | Influential inputs | Pivots / 96 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Prior | 91 | 83 | 3.25 | 5.92 | 2.58 | 5 |
+| Two warm opponents | 87 | 61 | 3.50 | 6.17 | 1.50 | 5 |
+| [Mixed](mixed-runs.jsonl) | 93 | 64 | 4.00 | 7.08 | 1.83 | 6 |
+
+In the mixed run memory helped in 30 cases and hurt in one. The net advantage by seed was +16, −1, +14. Periodic clocks can produce this effect. None of the 12 leaders passed the directional retention probe. All versions showed four distinct gear and wheel combinations across the leaders. These are exploratory comparisons on reused seeds, with two simultaneous changes. Run audit-runs with the repository root as its second argument for this table, then memory-audit for the paired trials.
+
+At round 40 on [seed 551](mixed-551.jsonl), leader 1203 responded to a prior directional cue at one of three delays. All four leaders again had minimum power, reduction gearing and omni wheels. One of 32 robots pivoted. The single positive probe warrants further replication.

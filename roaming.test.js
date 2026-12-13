@@ -53,3 +53,18 @@ test('contact begins where continuous paths first meet the encounter radius',()=
   assert.equal(miss.contact,false)
   assert.ok(miss.distance>=139.99)
 })
+
+import {approachPair} from './roaming.js'
+test('approach charges both seats for movement and carries only their own memory',()=>{
+ const [a,b]=pools(1)[0]
+ b.id=a.id
+ a.gates[1]={op:'DELAY',a:8,b:0}
+ b.registers=65535
+ const copy=structuredClone([a,b])
+ const result=approachPair(a,b,38)
+ assert.deepEqual(result,approachPair(a,b,38))
+ assert.deepEqual(copy,[a,b])
+ assert.equal(result[0].registers,2)
+ assert.equal(result[1].registers,0)
+ assert.ok(result.every(bot=>bot.arrival>=0&&bot.arrival<8+6*((Math.imul(38,1664525)+1013904223)>>>0)/2**32))
+})

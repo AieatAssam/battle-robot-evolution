@@ -65,3 +65,7 @@ components.js defines discrete gear, wheels and filter genes. Legacy living robo
 ## Long-run selection
 
 Read experiments/selection.md before tuning. Roaming assigns absolute arrival energy and a slot-addressed register mask. sim.js converts this to the compact register order used by lower.js. Neither is inherited. Restoring a different operator clears that register. Replay experiments hold arrival conditions fixed and do not rerun the woodland. scrub.js models a bounded, speed-dependent yaw resistance. diagnostics.js samples live leaders in worker.js independently of the population random stream. Saved checkpoints include up to 60 samples. Use sample-runs.mjs for real maximum-speed Chrome runs and memory-audit.mjs for held-out comparisons. Next investigate persistent mechanical convergence and delayed sensory influence on new seeds. Lower output entropy can also mean a constant drive. Never infer planning from gate depth alone.
+
+## Mixed starts follow-up
+
+Historical seats in league.js now run approachPair from roaming.js independently in both orders. Charge and slot-addressed bits carry forward. The approach has no pad reserve and uses a two-robot range. Encounter poses and filters restart. Current and constant trials remain fresh. diversity.js includes a 64-tick mixed discriminator. See experiments/selection.md and run node memory-audit.mjs for the reset comparison. Next isolate periodic clocks from genuine cue retention and test additional unseen seeds. Minimum power and omni wheels still converge by round 40.

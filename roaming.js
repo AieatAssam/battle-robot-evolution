@@ -78,7 +78,7 @@ function recordApproaches(group, next, records, tick) {
   }
 }
 
-export function planRoam(pools, seed) {
+export function planRoam(pools, seed, {dry=false}={}) {
   const rng = () => {seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296}
   const cols = Math.ceil(pools.length/2), rows = Math.ceil(pools.length/cols)
   const frames = Array.from({length:samples+1},()=>[])
@@ -93,7 +93,7 @@ export function planRoam(pools, seed) {
     // the storage ceiling but cannot create its own energy.
     const allocation=8+6*rng()
     site.allocation=allocation
-    let reserve = PAD_RESERVE
+    let reserve = dry ? 0 : PAD_RESERVE
     const group = pool.map(genome => {
       const a = rng()*2*Math.PI, radius = 28+rng()*95
       const x = Number.isFinite(genome.home?.x) ? genome.home.x*width : site.x*width+radius*Math.cos(a)
@@ -138,4 +138,12 @@ export function planRoam(pools, seed) {
     pairs.push(selected.map(r=>r.ids))
   })
   return {sites,frames,pairs,encounters,positions,remaining,registers}
+}
+
+// Reuse the range model for a matched approach. Keep pad access exclusive
+// to the encounter so the league's empty-pad controls remain meaningful.
+export function approachPair(candidate,rival,seed){
+ const pair=[candidate,rival].map((b,id)=>({...b,id,home:undefined}))
+ const {remaining,registers}=planRoam([pair],seed,{dry:true})
+ return [candidate,rival].map((b,id)=>({...b,arrival:remaining[id],registers:registers[id]}))
 }

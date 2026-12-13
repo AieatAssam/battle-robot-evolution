@@ -1,3 +1,4 @@
+import {approachPair} from './roaming.js'
 import {behavioralKey,diverseBrood} from './diversity.js'
 import {transplant} from './evidence.js'
 import {lower} from './lower.js'
@@ -72,9 +73,13 @@ export function selectSibling(child,graft,rivals,rng,play){
   const trialCount=rivals.length*2
   for(let j=0;j<rivals.length;j++){
    // Match a spread of starting reserves. Both chassis get the same energy.
-   const condition={...b,arrival:Math.min(b.capacity*12,8+6*seeds[j]/4294967296)}
-   const other={...condition,gates:rivals[j]}
-   for(const [side,left,right] of [[0,condition,other],[1,other,condition]]){
+   const fresh={...b,registers:0,arrival:Math.min(b.capacity*12,8+6*seeds[j]/4294967296)}
+   const rival={...fresh,gates:rivals[j]}
+   // Historical trials include approach costs. Keep the current rival and
+   // the fixed reference cold to expose controllers reliant on one start.
+   for(const side of [0,1]){
+    const seats=side?[rival,fresh]:[fresh,rival]
+    const [left,right]=j===1?approachPair(...seats,seeds[j]):seats
     const run=options=>play(left,right,seeds[j],options)
     const result=run()
     trials.push(result)

@@ -67,3 +67,14 @@ test('history dependence requires different commands on matched present inputs',
  gates[15]={op:'DELAY',a:0,b:0}
  assert.equal(historyDependent(gates),true)
 })
+
+test('rare simultaneous cues and long pipelines survive the duplicate filter',()=>{
+ const base=makeCircuit()
+ base[14]={op:'NOT',a:8,b:0}
+ const rare=structuredClone(base)
+ rare[14]={op:'AND',a:5,b:3}
+ assert.notEqual(behavioralKey(rare),behavioralKey(base))
+ const pipeline=structuredClone(base)
+ for(let i=0;i<=14;i++)pipeline[i]={op:'DELAY',a:i?8+i:0,b:0}
+ assert.notEqual(behavioralKey(pipeline),behavioralKey(base))
+})

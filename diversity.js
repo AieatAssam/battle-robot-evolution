@@ -33,6 +33,13 @@ for(const side of ['left','right']){
  episodes.push([unseen,sensors({[side]:true,charging:true}),charged,charged,close,reversed])
 }
 
+// Sample a longer mixed sequence of eight-bit input words.
+// This is a discrimination probe only. No response is scored as preferable.
+episodes.push(Array.from({length:64},(_,i)=>{
+ const word=(i*157+73)&255
+ return [...Array.from({length:8},(_,bit)=>Boolean(word&(1<<bit))),true]
+}))
+
 // Use circuit contents because mutation and grafting can edit gates in place.
 const signatures=new Map()
 export function behavioralKey(gates){

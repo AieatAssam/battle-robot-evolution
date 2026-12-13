@@ -92,3 +92,24 @@ test('a trailing sibling skips controls and seats once it cannot tie the leader'
  assert.equal(bouts,6+2*(selection.tested-1))
  assert.equal(controls,6)
 })
+
+test('historical trials swap the entire approach and fresh trials start cleared',()=>{
+ const parent=start(57).pools[0][0]
+ parent.registers=65535
+ const rivals=[0,1,3].map(fixedPolicy)
+ const seats=[]
+ selectSibling(parent,null,rivals,random({seed:34}),(a,b,seed)=>{
+  seats.push([a,b,seed])
+  return outcome(null)
+ })
+ const [a,b,seed]=seats[2]
+ const [c,d]=seats[3]
+ assert.equal(b.gates,rivals[1])
+ assert.equal(c.gates,rivals[1])
+ assert.equal(seats[3][2],seed)
+ for(const [left,right] of [seats[0],seats[1],seats[4],seats[5]]){
+  assert.equal(left.arrival,right.arrival)
+  assert.equal(left.registers|right.registers,0)
+ }
+ for(const bot of [a,b,c,d])assert.ok(bot.arrival<bot.capacity*12)
+})
