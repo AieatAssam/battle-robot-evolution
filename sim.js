@@ -1,4 +1,5 @@
-import {reflectWrites} from './history-control.js'
+import {observe} from './sampling.js'
+import {reflectWrites,darkWrites,clockWrites} from './history-control.js'
 import {groundDrag,groundYaw,runningContact} from './terrain.js'
 import {scrubImpulse} from './scrub.js'
 import {conditioner} from './components.js'
@@ -10,7 +11,7 @@ import {cone} from './harvest.js';
 import R from '@dimforge/rapier2d-compat';
 import {compile} from './lower.js'
 import { inputs,usesMemory } from './logic.js';
-import { PAD_RADIUS, PAD_RESERVE, transferEnergy } from './energy.js';
+import { PAD_RADIUS, PAD_RESERVE, FIELD_RATE, transferEnergy } from './energy.js';
 
 const ARENA_RADIUS = 5;
 const GRAVITY = 9.81;
@@ -90,6 +91,7 @@ function update(robot, dx, dy, distance, step, contact, reserve) {
     pad?.near ?? (!robot.maskRival && distance < 4.25), pad?.left ?? edge(robot.shape.halfWidth+.06), pad?.right ?? edge(-robot.shape.halfWidth-.06), energy(robot) < 0.25,
     !robot.maskRival && contact, robot.charging, true,
   ]
+  if(genome.field===1)observe(raw,step,robot.phase,robot.beacon)
   robot.raw=raw
   const signals=robot.evaluate(robot.filter(raw.slice()),memory);
   if (step > 0) {
@@ -141,7 +143,7 @@ function charge(robots, reserve) {
     battery: robot.battery,
     capacity: robot.genome.capacity * 12,
     wear: robot.wear,
-  })));
+  })),robots[0].genome.field?FIELD_RATE:undefined);
   robots.forEach((robot, i) => {
     const received = transfer.received[i];
     robot.battery += received;
@@ -170,7 +172,7 @@ function touching(world,a,b){
  return active
 }
 
-export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=false,maskRival,mirrorHistory,resetHistory}={}) {
+export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=false,maskRival,mirrorHistory,resetHistory,darkHistory,clockHistory}={}) {
   const world = new R.World({ x: 0, y: 0 });
   world.timestep = STEP;
   try {
@@ -186,6 +188,15 @@ export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=fals
       createRobot(world, a, -x, -y, heading + offset()),
       createRobot(world, b, x, y, heading + Math.PI + offset()),
     ];
+    robots.forEach((r,i)=>r.phase=(Math.floor(heading*131)+i*7)%13)
+    if(clockHistory===0||clockHistory===1){
+      const target=robots[clockHistory]
+      target.evaluate=clockWrites(target.evaluate)
+    }
+    if(darkHistory===0||darkHistory===1){
+      const target=robots[darkHistory]
+      target.evaluate=darkWrites(target.evaluate,target.beacon)
+    }
     if(mirrorHistory===0||mirrorHistory===1)robots[mirrorHistory].evaluate=reflectWrites(robots[mirrorHistory].evaluate)
     if(maskRival===0||maskRival===1)robots[maskRival].maskRival=true
     const frames = [];

@@ -1,3 +1,5 @@
+import {observe} from './sampling.js'
+import {floorGrid,drawFloor,TILE_CHARGE} from './floor.js'
 import {groundDrag,surfaceFor,runningContact} from './terrain.js'
 import {scrubImpulse} from './scrub.js'
 import {conditioner} from './components.js'
@@ -6,14 +8,14 @@ import {chassis} from './chassis.js'
 import { tickCircuit,usesMemory } from './logic.js'
 import { directionSensors, driveModel, JOULES } from './drive.js'
 import { beaconMode, padSensors, sensorWatts } from './senses.js'
-import { PAD_RESERVE, transferEnergy } from './energy.js'
+import { PAD_RESERVE, FIELD_RATE, transferEnergy } from './energy.js'
 
 const width = 1400, height = 1000, scale = 20, ticks = 240, samples = 50, dt = 8 / ticks
 const contactRadius = 16
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
 const pose = b => ({x:b.x / width, y:b.y / height, angle:b.angle})
 
-function step(bot, group, bounds, site, reserve) {
+function step(bot, group, bounds, site, reserve,tick) {
   let dx = 0, dy = 0, distance = Infinity
   for (const other of group) {
     if (other === bot) continue
@@ -29,11 +31,13 @@ function step(bot, group, bounds, site, reserve) {
   const padX = (site.x * width - bot.x) / scale, padY = (site.y * height - bot.y) / scale
   const beacon = bot.mode && padSensors(bot.mode, c*padX+s*padY, c*padY-s*padX, reserve/PAD_RESERVE)
   const soc = bot.battery / bot.capacity
-  const signals = tickCircuit(bot.genome.gates, bot.filter([
+  const raw=[
     ...directionSensors(c*dx+s*dy,c*dy-s*dx,distance),
     beacon?.near ?? (distance < 4.25), beacon?.left ?? edge(1), beacon?.right ?? edge(-1),
     soc < .25, distance * scale <= contactRadius, bot.charging, true
-  ]), bot.memory)
+  ]
+  if(bot.genome.field===1)observe(raw,tick,bot.phase,bot.mode)
+  const signals=tickCircuit(bot.genome.gates,bot.filter(raw),bot.memory)
   const wheels = signals.slice(-2).map(bit => bit ? 1 : -1)
   const supply = driveModel(bot.genome,soc,bot.speeds,wheels,20)
   const draw = dt * (supply.watts + sensorWatts(bot.mode)) / JOULES
@@ -79,7 +83,7 @@ function recordApproaches(group, next, records, tick) {
   }
 }
 
-export function planRoam(pools, seed, {dry=false}={}) {
+export function planRoam(pools, seed, {dry=false,pulsed=false}={}) {
   const rng = () => {seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296}
   const cols = Math.ceil(pools.length/2), rows = Math.ceil(pools.length/cols)
   const frames = Array.from({length:samples+1},()=>[])
@@ -92,16 +96,20 @@ export function planRoam(pools, seed, {dry=false}={}) {
     sites.push(site)
     // Equal access to a finite recharge period. A larger battery raises
     // the storage ceiling but cannot create its own energy.
-    const allocation=8+6*rng()
+    const floor=dry?null:floorGrid(bounds)
+    // Keep the same seed stream. Move part of the initial supply to the floor.
+    const allocation=(dry?8:5.5)+6*rng()
+    if(floor)site.floor=floor
     site.allocation=allocation
     let reserve = dry ? 0 : PAD_RESERVE
-    const group = pool.map(genome => {
+    const group = pool.map((source,index) => {
+      const genome={...source,field:pulsed?1:2}
       const a = rng()*2*Math.PI, radius = 28+rng()*95
       const x = Number.isFinite(genome.home?.x) ? genome.home.x*width : site.x*width+radius*Math.cos(a)
       const y = Number.isFinite(genome.home?.y) ? genome.home.y*height : site.y*height+radius*Math.sin(a)
       const capacity = genome.capacity*12
       const mass=totalMass({mass:1,...genome})
-      return {genome,mass,drag:groundDrag(genome,site.softness),shape:chassis(genome),track:chassis(genome).halfTrack,running:runningContact(genome,site.softness),
+      return {genome,mass,phase:(seed+index*7)%13,drag:groundDrag(genome,site.softness),shape:chassis(genome),track:chassis(genome).halfTrack,running:runningContact(genome,site.softness),
         filter:conditioner(genome.filter,dt),id:genome.id,mode:beaconMode(genome),capacity,battery:Math.min(capacity,allocation),memory:[],
         charging:false,speeds:[0,0],x:clamp(x,bounds.left,bounds.right),y:clamp(y,bounds.top,bounds.bottom),
         angle:Number.isFinite(genome.home?.angle) ? genome.home.angle : rng()*2*Math.PI}
@@ -110,18 +118,20 @@ export function planRoam(pools, seed, {dry=false}={}) {
     let frame=0
     for (let tick=0; tick<=ticks; tick++) {
       if(tick===Math.round(frame*ticks/samples)){
+        if(floor)floor.frames.push(Uint8Array.from(floor.stores,n=>Math.round(255*n/TILE_CHARGE)))
         for (const b of group) frames[frame].push({...pose(b),id:b.id,group:g})
         frame++
       }
       if (tick === ticks) break
-      const next = group.map(b=>step(b,group,bounds,site,reserve))
+      const next = group.map(b=>step(b,group,bounds,site,reserve,tick))
       recordApproaches(group,next,records,tick)
       group.forEach((b,i)=>Object.assign(b,next[i]))
       const charge = transferEnergy(reserve,dt,group.map(b=>({
         x:(b.x-site.x*width)/scale,y:(b.y-site.y*height)/scale,battery:b.battery,capacity:b.capacity,wear:0
-      })))
+      })),FIELD_RATE)
       reserve = charge.reserve
       group.forEach((b,i)=>{ b.battery += charge.received[i]; b.charging = charge.received[i]>0 })
+      if(floor)drawFloor(floor,group,dt)
     }
     for (const b of group){
       positions[b.id]=pose(b)
@@ -145,6 +155,6 @@ export function planRoam(pools, seed, {dry=false}={}) {
 // to the encounter so the league's empty-pad controls remain meaningful.
 export function approachPair(candidate,rival,seed){
  const pair=[candidate,rival].map((b,id)=>({...b,id,home:undefined}))
- const {remaining,registers}=planRoam([pair],seed,{dry:true})
+ const {remaining,registers}=planRoam([pair],seed,{dry:true,pulsed:candidate.field===1})
  return [candidate,rival].map((b,id)=>({...b,arrival:remaining[id],registers:registers[id]}))
 }

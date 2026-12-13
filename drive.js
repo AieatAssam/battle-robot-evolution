@@ -1,3 +1,4 @@
+import {regulate} from './regulator.js'
 import {part} from './components.js'
 // Illustrative, uncalibrated SI parameters for two virtual brushed drives.
 // The historical battery scale is preserved at 20 J per displayed unit.
@@ -13,26 +14,33 @@ export function driveModel(g,soc,speeds,commands,temperature){
  const emf=speeds.map((v,i)=>effectiveK*commands[i]*v)
  // Solve both motors on one bus. A coasting motor draws no reverse current.
  // Re-solve after excluding either branch above its applied voltage.
- let bus=voc
+ let bus=voc,amps,current
  const aux=.75
- for(let i=0;i<3;i++){
-  let count=0,sum=0
-  for(const e of emf)if(e<bus*duty){count++;sum+=e}
-  bus=(voc-internal*aux+internal*duty*sum/resistance)/
-      (1+internal*duty*duty*count/resistance)
+ if(g.field)({bus,amps,current}=regulate(voc,internal,aux,resistance,duty,emf))
+ else{
+  for(let i=0;i<3;i++){
+   let count=0,sum=0
+   for(const e of emf)if(e<bus*duty){count++;sum+=e}
+   bus=(voc-internal*aux+internal*duty*sum/resistance)/
+       (1+internal*duty*duty*count/resistance)
+  }
+  amps=emf.map(e=>Math.max(0,(bus*duty-e)/resistance))
+  current=aux+duty*(amps[0]+amps[1])
  }
- const amps=emf.map(e=>Math.max(0,(bus*duty-e)/resistance))
- const current=aux+duty*(amps[0]+amps[1])
- let gearLoss=0
+ let gearLoss=0,rotorLoss=0
  const forces=amps.map((a,i)=>{
   const ideal=effectiveK*a*commands[i]
   // On backdriving the wheels supply the transmission loss too.
   const delivered=ideal*speeds[i]<0?ideal/transmission.efficiency:ideal*transmission.efficiency
   gearLoss+=(ideal-delivered)*speeds[i]
-  return delivered
+  // Rotor drag reflected through the gear train scales with speed squared
+  // in the loss budget. Larger rotors have more bearing and core losses.
+  const drag=g.field ? .22*g.power*transmission.ratio**2*speeds[i]:0
+  rotorLoss+=drag*speeds[i]
+  return delivered-drag
  })
  const copper=resistance*(amps[0]**2+amps[1]**2)
- return {bus,current,forces,copper,gearLoss,terminal:bus*current,watts:voc*current,
+ return {bus,current,forces,copper,gearLoss,rotorLoss,terminal:bus*current,watts:voc*current,
   internalLoss:internal*current*current,auxiliary:bus*aux}
 }
 export function motorTemp(temp,loss,dt,insulation=1){

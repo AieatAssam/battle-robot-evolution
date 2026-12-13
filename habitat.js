@@ -134,13 +134,39 @@ function makeLandscape() {
   return c
 }
 
-export function drawHabitat(canvas, robots, sites, time = 0) {
+function floorTrace(g,grid,frame){
+  const levels=grid?.frames[frame]
+  if(!levels)return
+  const {left,top,cols,w,h}=grid
+  g.save()
+  for(let i=0;i<levels.length;i++){
+    const x=left+(i%cols)*w,y=top+Math.floor(i/cols)*h
+    const remaining=levels[i]/255
+    if(remaining===1){
+      g.fillStyle='#ccf8cc55'
+      g.fillRect(x+w/2-1.5,y+h/2-1.5,3,3)
+      continue
+    }
+    g.fillStyle='#0d252ca3'
+    g.beginPath()
+    g.roundRect(x+2,y+2,w-4,h-4,7)
+    g.fill()
+    g.fillStyle='#c0ebdb45'
+    g.fillRect(x+10,y+h-10,w-20,3)
+    g.fillStyle='#8cf2cf'
+    g.fillRect(x+10,y+h-10,(w-20)*remaining,3)
+  }
+  g.restore()
+}
+
+export function drawHabitat(canvas, robots, sites, time = 0, frame = 0) {
   landscape ??= makeLandscape()
   const g = canvas.getContext('2d')
   g.save()
   g.scale(canvas.width / W, canvas.height / H)
   g.drawImage(landscape, 0, 0)
   for (const site of sites) {
+    floorTrace(g,site.floor,frame)
     const x = site.x * W, y = site.y * H
     ellipse(g, x + 3, y + 5, 25, 23, 0, '#26352f60')
     ellipse(g, x, y, 23, 23, 0, '#344d46')

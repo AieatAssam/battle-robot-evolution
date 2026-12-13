@@ -27,6 +27,10 @@ try{
   assert.equal(await page.locator('#legs span').count(),6)
   assert.equal(await page.locator('#trialWins').innerText(),(await page.locator('.legW').count())+'/6 wins')
  }
+ await tap('#memoryLab summary')
+ await tap('#study')
+ await page.waitForSelector('#studyResults p')
+ assert.equal(await page.locator('#studyResults p').count(),2)
  await tap('#archive summary')
  await tap('#probe button:first-child')
  await page.selectOption('#bot',{index:1})

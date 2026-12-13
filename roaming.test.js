@@ -39,12 +39,13 @@ test('contact begins where continuous paths first meet the encounter radius',()=
   const full=planRoam(robots,1447)
  const [encounter]=full.encounters[0]
  const partial=planRoam(robots,7)
- assert.ok(full.sites[0].allocation>12)
- assert.ok(partial.sites[0].allocation<12)
- assert.ok(partial.encounters[0][0].firstContact>21&&partial.encounters[0][0].firstContact<22)
+ assert.ok(full.sites[0].allocation>10 && full.sites[0].allocation<=11.5)
+ assert.ok(partial.sites[0].allocation<8 && partial.sites[0].allocation>=5.5)
+ // Both batteries can sustain the winding limit through initial acceleration.
+ assert.ok(Math.abs(partial.encounters[0][0].firstContact-encounter.firstContact)<1e-8)
  assert.ok(partial.remaining[0]<full.remaining[0])
   assert.equal(encounter.contact,true)
-  assert.ok(encounter.firstContact>20 && encounter.firstContact<21)
+  assert.ok(encounter.firstContact>30 && encounter.firstContact<31)
   assert.ok(encounter.distance<1e-8)
   assert.ok(encounter.tick>encounter.firstContact)
   robots[0][1].home.y=.39

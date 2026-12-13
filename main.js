@@ -1,3 +1,4 @@
+import {FIELD_RATE,PAD_RATE} from './energy.js'
 import {analyzeBench} from './bench-analysis.js'
 import {options,part} from './components.js'
 import {drawHabitat} from './habitat.js'
@@ -41,6 +42,9 @@ function openConflict(event){
  lastSelected=event.id
  selectedEvent=event
  best=event.detail
+ $('padRate').textContent=best.bots[0].field?FIELD_RATE:PAD_RATE
+ $('studyResults').replaceChildren()
+ $('study').disabled=false
  frames=[]
  mode(true)
  pause(false)
@@ -64,7 +68,7 @@ function paintHabitat(){
  const a=tour.frames[Math.floor(t)],b=tour.frames[Math.ceil(t)],f=t%1
  displayed=a.map((p,i)=>({...p,bot:robots.get(p.id),
   x:p.x+(b[i].x-p.x)*f,y:p.y+(b[i].y-p.y)*f,angle:p.angle+(b[i].angle-p.angle)*f}))
- drawHabitat(canvas,displayed,tour.sites,roamTime)
+ drawHabitat(canvas,displayed,tour.sites,roamTime,Math.floor(t))
 }
 canvas.onclick=e=>{
  if(selectedEvent||!tour)return
@@ -107,6 +111,23 @@ function begin(load,initial={randomWiring:1},seed){
    return
   }
   if(data.conflict&&data.conflict!==selectedEvent?.id)return
+  if('study' in data){
+   $('study').disabled=false
+   const results=$('studyResults')
+   if(!data.study){results.textContent='Original outcome could not be reproduced.';return}
+   const name=w=>w===null?'Double shutdown':label(best.bots[w])
+   results.textContent='Original winner · '+name(best.w)
+   data.study.forEach(({reset,clock,dark,mirror},i)=>{
+    const p=document.createElement('p'),title=document.createElement('b')
+    title.textContent='Testing '+label(best.bots[i])
+    p.append(title,document.createElement('br'),'Cleared · '+name(reset),
+     document.createElement('br'),'All sensor writes blocked · '+name(clock),
+     document.createElement('br'),'Optical writes blocked · '+name(dark),
+     document.createElement('br'),'Bearings swapped · '+name(mirror))
+    results.append(p)
+   })
+   return
+  }
   if(data.progress){
    $('roundProgress').textContent='Evaluated '+data.progress+' / '+state.pools.length+' ranges'
    return
@@ -131,7 +152,7 @@ function begin(load,initial={randomWiring:1},seed){
    row.append(choice.name,bar,String(count))
    return row
   })))
-  $('sensors').textContent=['optical','magnetic',null].map(mode=>modes.filter(m=>m===mode).length+' '+(mode??'standard')).join(' · ')
+  $('sensors').textContent=(state.pulsed?'Pulsed optics · ':'Continuous optics · ')+['optical','magnetic',null].map(mode=>modes.filter(m=>m===mode).length+' '+(mode??'standard')).join(' · ')
   $('compute').textContent=data.lanes+' simulation worker'+(data.lanes===1?'':'s')
   if(!selectedEvent){
    $('match').textContent='Round '+state.round+' · '+size+' robots'
@@ -405,3 +426,10 @@ function showSample(){
  })
 }
 $('sampleRound').onchange=showSample
+
+$('study').onclick=()=>{
+ if(!selectedEvent)return
+ $('study').disabled=true
+ $('studyResults').textContent='Replaying matched conditions…'
+ worker.postMessage({study:selectedEvent.id,detail:selectedEvent.detail})
+}

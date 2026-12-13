@@ -1,3 +1,4 @@
+import {replayStudy} from './replay-study.js'
 import {sampleLeaders} from './diagnostics.js'
 import {historyDependent,behavioralKey} from './diversity.js'
 import {fixedPolicy} from './league.js'
@@ -48,6 +49,7 @@ self.onmessage=async({data})=>{
   }catch{lanes.forEach(w=>w.terminate());lanes=[]}
   return postMessage({state,lanes:lanes.length||1})
  }
+ if(data.study)return postMessage({conflict:data.study,study:replayStudy(data.detail)})
  if(data.conflict)return postMessage({conflict:data.conflict,frames:replay(data.detail)})
  const {jobs,tour,seed}=planRound(state)
  postMessage({tour,robots:state.pools.flat()})

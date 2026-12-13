@@ -38,7 +38,7 @@ export function upgrade(s){
  return s
 }
 export function start(seed,initial={}){
- const s={version:2,randomWiring:!!initial.randomWiring,transfers:0,tested:0,won:0,seed,origin:seed,next:1,round:0,vault:[],pools:[],history:[]}
+ const s={version:2,pulsed:!!initial.pulsed,randomWiring:!!initial.randomWiring,transfers:0,tested:0,won:0,seed,origin:seed,next:1,round:0,vault:[],pools:[],history:[]}
  const rng=random(s)
  for(let i=0;i<(initial.groups===8?8:4);i++){
   const pool=[]
@@ -57,7 +57,7 @@ export function valid(s){
  const patch=v=>uint(v.from)&&parts.includes(v.part)&&(traits.includes(v.part)?
   trait(v.part,v.value):
   Array.isArray(v.value)&&v.value.length>0&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))&&new Set(v.value.map(([i])=>i)).size===v.value.length)
- const robot=b=>(b.surface===undefined||Number.isFinite(b.surface)&&b.surface>=0&&b.surface<=1)&&(b.registers===undefined||uint(b.registers)&&b.registers<=65535)&&(b.arrival===undefined||Number.isFinite(b.arrival)&&b.arrival>=0&&b.arrival<=18)&&uint(b.id)&&uint(b.family)&&b.family<8&&traits.every(k=>trait(k,b[k]))&&b.gates.length===16&&b.gates.every(gate)
+ const robot=b=>(b.field===undefined||b.field===1||b.field===2)&&(b.surface===undefined||Number.isFinite(b.surface)&&b.surface>=0&&b.surface<=1)&&(b.registers===undefined||uint(b.registers)&&b.registers<=65535)&&(b.arrival===undefined||Number.isFinite(b.arrival)&&b.arrival>=0&&b.arrival<=18)&&uint(b.id)&&uint(b.family)&&b.family<8&&traits.every(k=>trait(k,b[k]))&&b.gates.length===16&&b.gates.every(gate)
  const event=e=>{
   const d=e.detail
   return typeof e.id==='string'&&uint(e.island)&&uint(e.round)&&e.parents.length===2&&e.parents.every(uint)&&
@@ -70,7 +70,7 @@ export function valid(s){
   (b.surface===undefined||Number.isFinite(b.surface)&&b.surface>=0&&b.surface<=1)&&
   ['id','wins','depth','connected','channels'].every(k=>uint(b[k]))&&
   ['capacity','power','gear','wheels','causal','distance'].every(k=>Number.isFinite(b[k]))&&trait('gear',b.gear)&&trait('wheels',b.wheels))
- try{return (s.samples===undefined||Array.isArray(s.samples)&&s.samples.length<=60&&s.samples.every(sample))&&(s.events===undefined||Array.isArray(s.events)&&s.events.length<=256&&s.events.every(event))&&s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=s.pools.length*8))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=parts.length*9&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&[4,8].includes(s.pools.length)&&s.pools.every(p=>p.length===8&&p.every(b=>(!b.home||[b.home.x,b.home.y,b.home.angle].every(Number.isFinite))&&(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&robot(b)&&uint(b.wins)&&Number.isFinite(b.score)))}catch{return false}
+ try{return (s.pulsed===undefined||typeof s.pulsed==="boolean")&&(s.samples===undefined||Array.isArray(s.samples)&&s.samples.length<=60&&s.samples.every(sample))&&(s.events===undefined||Array.isArray(s.events)&&s.events.length<=256&&s.events.every(event))&&s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=s.pools.length*8))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=parts.length*9&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&[4,8].includes(s.pools.length)&&s.pools.every(p=>p.length===8&&p.every(b=>(!b.home||[b.home.x,b.home.y,b.home.angle].every(Number.isFinite))&&(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&robot(b)&&uint(b.wins)&&Number.isFinite(b.score)))}catch{return false}
 }
 export function metrics(b,t){
  const live=cone(b.gates,14,cone(b.gates,15))
@@ -88,7 +88,7 @@ export function survival(outcome,i){
 // Freeze the generation before dispatch. Each branch owns its RNG, ID range
 // and archive copy. Neither worker count nor arrival order affects selection.
 export function planRound(s){
- const tour=planRoam(s.pools,s.seed)
+ const tour=planRoam(s.pools,s.seed,{pulsed:s.pulsed})
  const current=s.pools.map(p=>p.map(b=>b.gates))
  const stream={seed:s.seed},draw=random(stream)
  const jobs=s.pools.map((pool,island)=>{
@@ -99,6 +99,7 @@ export function planRound(s){
   const p=tour.pairs[island].flat().map(id=>{
    const bot=structuredClone(pool.find(b=>b.id===id))
    bot.home=tour.positions[id]
+   bot.field=s.pulsed?1:2
    bot.surface=tour.sites[island].softness
    bot.arrival=tour.remaining[id]
    bot.registers=tour.registers[id]
@@ -171,7 +172,7 @@ export function solveIsland({s,current,island,p,encounters}){
 
    // Mutation rate is independent of display scores.
    const k=pick(traits)
-   child[k]=k==='beacon'||k in defaults?pick([.5,1,1.5].filter(n=>n!==child[k])):Math.max(.5,Math.min(1.5,child[k]+(rng()-.5)*.34))
+   child[k]=k==='beacon'||k in defaults?pick([.5,1,1.5].filter(n=>n!==child[k])):mutateScalar(child[k],rng())
    child.inherited=false
    const mode=(s.round+island+i/2)%4
    const currentRival=pick(current[(island+1)%current.length])
@@ -245,4 +246,11 @@ export function disperse(pools,round){
   delete migrant.surface
   pool[pool.indexOf(nest)]=migrant
  })
+}
+
+// Reflect a bounded step at either end. Clamping used to turn half of all
+// attempted edits of an endpoint into exact copies.
+export function mutateScalar(value,draw){
+ const next=value+(draw-.5)*.34
+ return next<.5?1-next:next>1.5?3-next:next
 }
