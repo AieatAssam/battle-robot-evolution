@@ -1,5 +1,6 @@
+import {groundDrag,surfaceFor,runningContact} from './terrain.js'
 import {scrubImpulse} from './scrub.js'
-import {part,conditioner} from './components.js'
+import {conditioner} from './components.js'
 import {totalMass} from './damage.js'
 import {chassis} from './chassis.js'
 import { tickCircuit,usesMemory } from './logic.js'
@@ -42,7 +43,7 @@ function step(bot, group, bounds, site, reserve) {
   const accelerationLimit=9.81*(bot.genome.grip??1)*bot.running.traction
   bot.speeds=supply.forces.map((force,i)=>{
     const acceleration=clamp(2*force* fraction/bot.mass,-accelerationLimit,accelerationLimit)
-    return (bot.speeds[i]+dt*acceleration)/(1+dt*.8*bot.running.drag)
+    return (bot.speeds[i]+dt*acceleration)/(1+dt*bot.drag)
   })
   const yaw=(bot.speeds[1]-bot.speeds[0])/(2*bot.track)
   const inertia=bot.mass*bot.track**2
@@ -87,7 +88,7 @@ export function planRoam(pools, seed, {dry=false}={}) {
     const col = g%cols, row = Math.floor(g/cols)
     const bounds = {left:col*width/cols+40,right:(col+1)*width/cols-40,
       top:row*height/rows+46,bottom:(row+1)*height/rows-46}
-    const site = {x:(col+.5)/cols,y:(row+.5)/rows}
+    const site = {softness:dry?pool[0]?.surface??0:surfaceFor(g,seed),x:(col+.5)/cols,y:(row+.5)/rows}
     sites.push(site)
     // Equal access to a finite recharge period. A larger battery raises
     // the storage ceiling but cannot create its own energy.
@@ -100,7 +101,7 @@ export function planRoam(pools, seed, {dry=false}={}) {
       const y = Number.isFinite(genome.home?.y) ? genome.home.y*height : site.y*height+radius*Math.sin(a)
       const capacity = genome.capacity*12
       const mass=totalMass({mass:1,...genome})
-      return {genome,mass,shape:chassis(genome),track:chassis(genome).halfTrack,running:part('wheels',genome.wheels),
+      return {genome,mass,drag:groundDrag(genome,site.softness),shape:chassis(genome),track:chassis(genome).halfTrack,running:runningContact(genome,site.softness),
         filter:conditioner(genome.filter,dt),id:genome.id,mode:beaconMode(genome),capacity,battery:Math.min(capacity,allocation),memory:[],
         charging:false,speeds:[0,0],x:clamp(x,bounds.left,bounds.right),y:clamp(y,bounds.top,bounds.bottom),
         angle:Number.isFinite(genome.home?.angle) ? genome.home.angle : rng()*2*Math.PI}

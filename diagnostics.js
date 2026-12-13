@@ -1,3 +1,4 @@
+import {temporal} from './temporal.js'
 import { inputs, pinRefs, tickCircuit } from './logic.js'
 
 const OUTPUTS = [14, 15]; // gate indices driving signals 23 and 24
@@ -120,7 +121,9 @@ export function sampleLeaders(state,tour){
   leaders:state.pools.map(pool=>{
    const b=pool.reduce((a,b)=>a.wins>=b.wins?a:b)
    const {depth,sensory,connected,memory}=diagnose(b)
+   const response=temporal(b.gates,sensory)
    return {id:b.id,wins:b.wins,depth,connected,channels:sensory.filter(Boolean).length,
+    responsive:response.channels,delayed:response.delayed,interaction:response.context,surface:b.surface,
     causal:memory.score,capacity:b.capacity,power:b.power,gear:b.gear,wheels:b.wheels,
     distance:Math.round((motion.get(b.id)?.path??0)*10)/10}
   })

@@ -16,6 +16,8 @@ try{
  await tap('#fieldNotes summary')
  assert.equal(await page.locator('#leaders div').count(),4)
  assert.match(await page.locator('#movement').innerText(),/pivoted/)
+ assert.match(await page.locator('#leaders').innerText(),/delayed only/)
+ assert.match(await page.locator('#leaders').innerText(),/Ground softness/)
  await tap('#fieldNotes summary')
  await page.screenshot({path:'/private/tmp/woodland.png',scale:'css'})
  await tap('#ancestry button[data-conflict]:first-of-type')

@@ -395,10 +395,12 @@ function showSample(){
   const row=document.createElement('div')
   const head=document.createElement('b')
   head.textContent='Range '+(i+1)+' · #'+b.id+' · '+b.wins+' wins'
-  row.append(head,'Depth '+b.depth+' · '+b.connected+' gates · '+b.channels+' inputs',
+  row.append(head,'Depth '+b.depth+' · '+b.connected+' gates · '+(b.responsive??b.channels)+' inputs',
+   ...(b.responsive==null?[]:[document.createElement('br'),b.delayed+' delayed only · '+b.interaction+' interacting']),
    document.createElement('br'),'Cue retention '+Math.round(100*b.causal)+'% · '+b.distance+' m',
    document.createElement('br'),part('gear',b.gear).name+' · '+part('wheels',b.wheels).name,
-   document.createElement('br'),'Capacity '+b.capacity.toFixed(2)+' · Drive '+b.power.toFixed(2))
+   document.createElement('br'),'Capacity '+b.capacity.toFixed(2)+' · Drive '+b.power.toFixed(2),
+   ...(b.surface==null?[]:[document.createElement('br'),'Ground softness '+Math.round(100*b.surface)+'%']))
   $('leaders').append(row)
  })
 }

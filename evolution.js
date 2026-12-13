@@ -57,7 +57,7 @@ export function valid(s){
  const patch=v=>uint(v.from)&&parts.includes(v.part)&&(traits.includes(v.part)?
   trait(v.part,v.value):
   Array.isArray(v.value)&&v.value.length>0&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))&&new Set(v.value.map(([i])=>i)).size===v.value.length)
- const robot=b=>(b.registers===undefined||uint(b.registers)&&b.registers<=65535)&&(b.arrival===undefined||Number.isFinite(b.arrival)&&b.arrival>=0&&b.arrival<=18)&&uint(b.id)&&uint(b.family)&&b.family<8&&traits.every(k=>trait(k,b[k]))&&b.gates.length===16&&b.gates.every(gate)
+ const robot=b=>(b.surface===undefined||Number.isFinite(b.surface)&&b.surface>=0&&b.surface<=1)&&(b.registers===undefined||uint(b.registers)&&b.registers<=65535)&&(b.arrival===undefined||Number.isFinite(b.arrival)&&b.arrival>=0&&b.arrival<=18)&&uint(b.id)&&uint(b.family)&&b.family<8&&traits.every(k=>trait(k,b[k]))&&b.gates.length===16&&b.gates.every(gate)
  const event=e=>{
   const d=e.detail
   return typeof e.id==='string'&&uint(e.island)&&uint(e.round)&&e.parents.length===2&&e.parents.every(uint)&&
@@ -66,6 +66,8 @@ export function valid(s){
    (d.w===null||robot(d.offspring)&&/^[WDL]{6}$/.test(d.record))
  }
  const sample=x=>uint(x.round)&&uint(x.pivots)&&Array.isArray(x.leaders)&&x.leaders.length===s.pools.length&&x.leaders.every(b=>
+  ['responsive','delayed','interaction'].every(k=>b[k]===undefined||uint(b[k])&&b[k]<=8)&&
+  (b.surface===undefined||Number.isFinite(b.surface)&&b.surface>=0&&b.surface<=1)&&
   ['id','wins','depth','connected','channels'].every(k=>uint(b[k]))&&
   ['capacity','power','gear','wheels','causal','distance'].every(k=>Number.isFinite(b[k]))&&trait('gear',b.gear)&&trait('wheels',b.wheels))
  try{return (s.samples===undefined||Array.isArray(s.samples)&&s.samples.length<=60&&s.samples.every(sample))&&(s.events===undefined||Array.isArray(s.events)&&s.events.length<=256&&s.events.every(event))&&s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=s.pools.length*8))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=parts.length*9&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&[4,8].includes(s.pools.length)&&s.pools.every(p=>p.length===8&&p.every(b=>(!b.home||[b.home.x,b.home.y,b.home.angle].every(Number.isFinite))&&(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&robot(b)&&uint(b.wins)&&Number.isFinite(b.score)))}catch{return false}
@@ -97,6 +99,7 @@ export function planRound(s){
   const p=tour.pairs[island].flat().map(id=>{
    const bot=structuredClone(pool.find(b=>b.id===id))
    bot.home=tour.positions[id]
+   bot.surface=tour.sites[island].softness
    bot.arrival=tour.remaining[id]
    bot.registers=tour.registers[id]
    return bot
@@ -217,10 +220,7 @@ export function finishRound(s,seed,results,onGroup){
  s.events=s.events.slice(-256)
  s.evidence=evidence
  remember(s.hall,s.pools,s.round)
- if(s.round%5===0){
-  const elites=s.pools.map(p=>p.reduce((a,b)=>a.wins>b.wins?a:b))
-  s.pools.forEach((p,i)=>p[p.indexOf(elites[i])]=elites[(i+1)%elites.length])
- }
+ if(s.round%5===0)disperse(s.pools,s.round)
  s.history.push(best.rank);if(s.history.length>60)s.history.shift()
  return best
 }
@@ -229,3 +229,20 @@ export function advance(s,onGroup){
  return finishRound(s,seed,jobs.map(solveIsland),onGroup)
 }
 export function replay(b){return fight(...b.bots,random({seed:b.seed}),true).frames}
+
+// A single young migrant per range. Established lineages can keep adapting
+// locally. Use the receiving nest instead of clamping foreign map coordinates
+// to a wall. Clone because event records retain the original offspring.
+export function disperse(pools,round){
+ const emigrants=pools.map(pool=>{
+  const young=pool.filter(b=>!b.wins)
+  return young[(round/5)%young.length]
+ })
+ pools.forEach((pool,i)=>{
+  const nest=emigrants[i]
+  const migrant=structuredClone(emigrants[(i+1)%pools.length])
+  migrant.home=nest.home
+  delete migrant.surface
+  pool[pool.indexOf(nest)]=migrant
+ })
+}

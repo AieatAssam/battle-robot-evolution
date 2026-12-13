@@ -1,5 +1,7 @@
+import {reflectWrites} from './history-control.js'
+import {groundDrag,groundYaw,runningContact} from './terrain.js'
 import {scrubImpulse} from './scrub.js'
-import {part,conditioner} from './components.js'
+import {conditioner} from './components.js'
 import {beaconMode,padSensors} from './senses.js'
 import {chassis,radialLimit} from './chassis.js'
 import {JOULES,driveModel,motorTemp,directionSensors} from './drive.js'
@@ -45,7 +47,7 @@ function createRobot(world, genome, x, y, angle) {
     R.RigidBodyDesc.dynamic()
       .setTranslation(x, y)
       .setRotation(angle)
-      .setLinearDamping(0.8*part('wheels',genome.wheels).drag)
+      .setLinearDamping(groundDrag(genome,genome.surface))
       .setAngularDamping(2.5)
       .setCcdEnabled(true),
   );
@@ -56,8 +58,9 @@ function createRobot(world, genome, x, y, angle) {
       .setRestitution(0.08),
     body,
   );
+  body.setAngularDamping(2.5+groundYaw(genome,shape.halfTrack,mass,body.principalInertia()))
   return {
-    genome, body, collider, mass, shape, gear:part('wheels',genome.wheels),filter:conditioner(genome.filter,STEP), beacon:beaconMode(genome), temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: Math.min(genome.capacity*12,genome.arrival??Infinity), used: 0,
+    genome, body, collider, mass, shape, gear:runningContact(genome,genome.surface),filter:conditioner(genome.filter,STEP), beacon:beaconMode(genome), temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: Math.min(genome.capacity*12,genome.arrival??Infinity), used: 0,
     live: [...cone(genome.gates,14,cone(genome.gates,15))], memory:genome.gates.flatMap((g,i)=>usesMemory(g.op)?[Boolean(genome.registers & 1<<i)]:[]), signals: [], wear: 0, switches: 0, control: 0,
     received: 0, charging: false,
   };
@@ -167,7 +170,7 @@ function touching(world,a,b){
  return active
 }
 
-export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=false,maskRival}={}) {
+export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=false,maskRival,mirrorHistory,resetHistory}={}) {
   const world = new R.World({ x: 0, y: 0 });
   world.timestep = STEP;
   try {
@@ -176,11 +179,14 @@ export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=fals
     const radius=1.65+.70*rng()
     const x = Math.cos(heading)*radius
     const y = Math.sin(heading)*radius
-    const offset = () => (rng() - 0.5) * 0.8;
+    // Legacy replays retain their original narrow, head-on starts.
+    const spread=a.surface == null ? .8 : .8+1.6*Math.abs(Math.sin(heading*3))
+    const offset = () => (rng() - 0.5) * spread;
     const robots = [
       createRobot(world, a, -x, -y, heading + offset()),
       createRobot(world, b, x, y, heading + Math.PI + offset()),
     ];
+    if(mirrorHistory===0||mirrorHistory===1)robots[mirrorHistory].evaluate=reflectWrites(robots[mirrorHistory].evaluate)
     if(maskRival===0||maskRival===1)robots[maskRival].maskRival=true
     const frames = [];
     let winner=null;
@@ -209,7 +215,8 @@ export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=fals
         for(const r of robots){r.signals=Array(25).fill(false);r.raw=Array(8).fill(false)}
         break
       }
-      if (amnesia) first.memory.length = 0;
+      if (amnesia || resetHistory===0) first.memory.length = 0;
+      if (resetHistory===1) second.memory.length = 0;
       update(first, dx, dy, distance, step, contact, reserve);
       update(second, -dx, -dy, distance, step, contact, reserve);
       if (reserve > 0 || first.charging || second.charging) reserve = charge(robots, reserve);
