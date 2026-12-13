@@ -1,3 +1,4 @@
+import {scrubImpulse} from './scrub.js'
 import {part,conditioner} from './components.js'
 import {beaconMode,padSensors} from './senses.js'
 import {chassis,radialLimit} from './chassis.js'
@@ -6,7 +7,7 @@ import {totalMass,impactLoss} from './damage.js'
 import {cone} from './harvest.js';
 import R from '@dimforge/rapier2d-compat';
 import {compile} from './lower.js'
-import { inputs } from './logic.js';
+import { inputs,usesMemory } from './logic.js';
 import { PAD_RADIUS, PAD_RESERVE, transferEnergy } from './energy.js';
 
 const ARENA_RADIUS = 5;
@@ -56,8 +57,8 @@ function createRobot(world, genome, x, y, angle) {
     body,
   );
   return {
-    genome, body, collider, mass, shape, gear:part('wheels',genome.wheels),filter:conditioner(genome.filter,STEP), beacon:beaconMode(genome), temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: genome.capacity * 12, used: 0,
-    live: [...cone(genome.gates,14,cone(genome.gates,15))], memory: [], signals: [], wear: 0, switches: 0, control: 0,
+    genome, body, collider, mass, shape, gear:part('wheels',genome.wheels),filter:conditioner(genome.filter,STEP), beacon:beaconMode(genome), temperature:20, voltage:6, current:0, evaluate:compile(genome.gates), battery: Math.min(genome.capacity*12,genome.arrival??Infinity), used: 0,
+    live: [...cone(genome.gates,14,cone(genome.gates,15))], memory:genome.gates.flatMap((g,i)=>usesMemory(g.op)?[Boolean(genome.registers & 1<<i)]:[]), signals: [], wear: 0, switches: 0, control: 0,
     received: 0, charging: false,
   };
 }
@@ -102,6 +103,7 @@ function update(robot, dx, dy, distance, step, contact, reserve) {
   const advance = velocity.x * cos + velocity.y * sin;
   const slide = velocity.y * cos - velocity.x * sin;
   const spin = body.angvel();
+  body.applyTorqueImpulse(scrubImpulse(genome,robot.shape,robot.gear,robot.mass,body.principalInertia(),spin,STEP),true)
   const offsets=[robot.shape.halfTrack,-robot.shape.halfTrack]
   const supply=driveModel(genome,energy(robot),offsets.map(o=>advance-o*spin),
     signals.slice(-2).map(x=>x?1:-1),robot.temperature)
@@ -201,6 +203,12 @@ export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=fals
         entered[j]=true
         robots[j].challenged=inside[1-j]
       }
+      if(step===0&&robots.some(r=>r.battery<=0)){
+        winner=first.battery===second.battery?null:Number(first.battery===0)
+        reason=winner===null?'double shutdown':'battery depleted during roaming'
+        for(const r of robots){r.signals=Array(25).fill(false);r.raw=Array(8).fill(false)}
+        break
+      }
       if (amnesia) first.memory.length = 0;
       update(first, dx, dy, distance, step, contact, reserve);
       update(second, -dx, -dy, distance, step, contact, reserve);
@@ -235,7 +243,7 @@ export function fight(a, b, rng, record = false, amnesia = false, {emptyPad=fals
       magnetic: robot.beacon==='magnetic',
       challenged: Boolean(robot.challenged),
       activity: robot.switches / Math.max(1, (elapsed - 1) * robot.live.length),
-      control: robot.control / elapsed,
+      control: robot.control / Math.max(1,elapsed),
       used: robot.used,
       received: robot.received,
     }));

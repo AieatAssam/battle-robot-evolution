@@ -1,7 +1,8 @@
+import {scrubImpulse} from './scrub.js'
 import {part,conditioner} from './components.js'
 import {totalMass} from './damage.js'
 import {chassis} from './chassis.js'
-import { tickCircuit } from './logic.js'
+import { tickCircuit,usesMemory } from './logic.js'
 import { directionSensors, driveModel, JOULES } from './drive.js'
 import { beaconMode, padSensors, sensorWatts } from './senses.js'
 import { PAD_RESERVE, transferEnergy } from './energy.js'
@@ -43,13 +44,21 @@ function step(bot, group, bounds, site, reserve) {
     const acceleration=clamp(2*force* fraction/bot.mass,-accelerationLimit,accelerationLimit)
     return (bot.speeds[i]+dt*acceleration)/(1+dt*.8*bot.running.drag)
   })
-  const turn=(bot.speeds[1]-bot.speeds[0])*dt/(2*bot.track)
+  const yaw=(bot.speeds[1]-bot.speeds[0])/(2*bot.track)
+  const inertia=bot.mass*bot.track**2
+  const delta=scrubImpulse(bot.genome,bot.shape,bot.running,bot.mass,inertia,yaw,dt)/inertia
+  bot.speeds[0]-=delta*bot.track
+  bot.speeds[1]+=delta*bot.track
+  const turn=(yaw+delta)*dt
   const travel = (bot.speeds[0] + bot.speeds[1]) * .5 * scale * dt
-  return {
-    x:clamp(bot.x + travel * Math.cos(bot.angle + turn/2),bounds.left,bounds.right),
-    y:clamp(bot.y + travel * Math.sin(bot.angle + turn/2),bounds.top,bounds.bottom),
-    angle:bot.angle + turn
-  }
+  const px=bot.x+travel*Math.cos(bot.angle+turn/2)
+  const py=bot.y+travel*Math.sin(bot.angle+turn/2)
+  const x=clamp(px,bounds.left,bounds.right),y=clamp(py,bounds.top,bounds.bottom)
+  // A blocked axle cannot retain free-running back EMF at a range wall.
+  const lost=(travel-Math.sign(travel)*Math.hypot(x-bot.x,y-bot.y))/(scale*dt)
+  bot.speeds[0]-=lost
+  bot.speeds[1]-=lost
+  return {x,y,angle:bot.angle+turn}
 }
 
 function recordApproaches(group, next, records, tick) {
@@ -73,13 +82,17 @@ export function planRoam(pools, seed) {
   const rng = () => {seed = (Math.imul(seed,1664525)+1013904223)>>>0; return seed/4294967296}
   const cols = Math.ceil(pools.length/2), rows = Math.ceil(pools.length/cols)
   const frames = Array.from({length:samples+1},()=>[])
-  const sites = [], pairs = [], encounters = [], positions = {}
+  const sites = [], pairs = [], encounters = [], positions = {}, remaining = {}, registers={}
   pools.forEach((pool,g) => {
     const col = g%cols, row = Math.floor(g/cols)
     const bounds = {left:col*width/cols+40,right:(col+1)*width/cols-40,
       top:row*height/rows+46,bottom:(row+1)*height/rows-46}
     const site = {x:(col+.5)/cols,y:(row+.5)/rows}
     sites.push(site)
+    // Equal access to a finite recharge period. A larger battery raises
+    // the storage ceiling but cannot create its own energy.
+    const allocation=8+6*rng()
+    site.allocation=allocation
     let reserve = PAD_RESERVE
     const group = pool.map(genome => {
       const a = rng()*2*Math.PI, radius = 28+rng()*95
@@ -87,8 +100,8 @@ export function planRoam(pools, seed) {
       const y = Number.isFinite(genome.home?.y) ? genome.home.y*height : site.y*height+radius*Math.sin(a)
       const capacity = genome.capacity*12
       const mass=totalMass({mass:1,...genome})
-      return {genome,mass,track:chassis(genome).halfTrack,running:part('wheels',genome.wheels),
-        filter:conditioner(genome.filter,dt),id:genome.id,mode:beaconMode(genome),capacity,battery:capacity,memory:[],
+      return {genome,mass,shape:chassis(genome),track:chassis(genome).halfTrack,running:part('wheels',genome.wheels),
+        filter:conditioner(genome.filter,dt),id:genome.id,mode:beaconMode(genome),capacity,battery:Math.min(capacity,allocation),memory:[],
         charging:false,speeds:[0,0],x:clamp(x,bounds.left,bounds.right),y:clamp(y,bounds.top,bounds.bottom),
         angle:Number.isFinite(genome.home?.angle) ? genome.home.angle : rng()*2*Math.PI}
     })
@@ -109,7 +122,12 @@ export function planRoam(pools, seed) {
       reserve = charge.reserve
       group.forEach((b,i)=>{ b.battery += charge.received[i]; b.charging = charge.received[i]>0 })
     }
-    for (const b of group) positions[b.id] = pose(b)
+    for (const b of group){
+      positions[b.id]=pose(b)
+      remaining[b.id]=b.battery
+      // Address bits by slot so a changed cone cannot shift unrelated registers.
+      registers[b.id]=b.genome.gates.reduce((mask,g,i)=>usesMemory(g.op)&&b.memory[i]?mask|(1<<i):mask,0)
+    }
     records.sort((a,b)=>(a.firstContact??Infinity)-(b.firstContact??Infinity) || a.distance-b.distance || a.tick-b.tick)
     const used = new Set(), selected = []
     for (const r of records) if (r.ids.every(id=>!used.has(id))) {
@@ -119,5 +137,5 @@ export function planRoam(pools, seed) {
     encounters.push(selected)
     pairs.push(selected.map(r=>r.ids))
   })
-  return {sites,frames,pairs,encounters,positions}
+  return {sites,frames,pairs,encounters,positions,remaining,registers}
 }

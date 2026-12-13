@@ -116,6 +116,11 @@ function begin(load,initial={randomWiring:1},seed){
   if(!data.conflict){
   state=data.state
   const size=state.pools.length*8
+  const picker=$('sampleRound')
+  const previous=picker.selectedIndex>0?picker.value:null
+  picker.replaceChildren(...(state.samples??[]).slice().reverse().map(x=>new Option('Round '+x.round,x.round)))
+  if(previous&&state.samples?.some(x=>String(x.round)===previous))picker.value=previous
+  showSample()
   const population=state.pools.flat()
   const modes=population.map(beaconMode)
   $('inventory').replaceChildren(...Object.entries(options).flatMap(([key,choices])=>choices.map(choice=>{
@@ -295,7 +300,7 @@ let saved
 try{saved=JSON.parse(localStorage.getItem(key))}catch{}
 begin(valid(upgrade(saved))?saved:null)
 setInterval(()=>{
- if(!busy&&!paused&&!selectedEvent&&!document.hidden&&(!tour||roamTime>=Number($('pace').value))){
+ if(!busy&&!paused&&!selectedEvent&&(!document.hidden||$('pace').value==='-1')&&(!tour||roamTime>=Number($('pace').value))){
   busy=true;started=performance.now();worker.postMessage({advance:true})
  }
 },60)
@@ -381,3 +386,20 @@ function showBodies({bots,w,offspring,graft}){
  $('changes').textContent=(changed.length?'Changed traits include '+changed.join(', ')+'.':'The offspring kept the survivor’s visible equipment.')+
   (graft?' Inherited '+graft.part+' from #'+graft.from+'.':'')+' All bodies shown at the same scale.'
 }
+
+function showSample(){
+ const sample=state?.samples?.find(x=>x.round===Number($('sampleRound').value))
+ $('leaders').replaceChildren()
+ $('movement').textContent=sample?sample.pivots+' of '+state.pools.length*8+' pivoted in place during roaming.':'Waiting for the next sample.'
+ sample?.leaders.forEach((b,i)=>{
+  const row=document.createElement('div')
+  const head=document.createElement('b')
+  head.textContent='Range '+(i+1)+' · #'+b.id+' · '+b.wins+' wins'
+  row.append(head,'Depth '+b.depth+' · '+b.connected+' gates · '+b.channels+' inputs',
+   document.createElement('br'),'Cue retention '+Math.round(100*b.causal)+'% · '+b.distance+' m',
+   document.createElement('br'),part('gear',b.gear).name+' · '+part('wheels',b.wheels).name,
+   document.createElement('br'),'Capacity '+b.capacity.toFixed(2)+' · Drive '+b.power.toFixed(2))
+  $('leaders').append(row)
+ })
+}
+$('sampleRound').onchange=showSample

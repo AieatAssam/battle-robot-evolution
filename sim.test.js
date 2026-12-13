@@ -167,3 +167,16 @@ test('installed pad pickups consume power and expose signals with rival inputs m
  assert.ok(first(optical).energy<first(magnetic).energy&&first(magnetic).energy<first(standard).energy)
  assert.deepEqual(first(optical).signals.slice(0,5),[false,false,false,true,true])
 })
+
+test('encounters consume only carried charge and accept slot-addressed register state',()=>{
+ const bot={...spin,arrival:2,registers:1<<14,gates:spin.gates.map((g,i)=>i===14?{op:'DELAY',a:8,b:0}:g)}
+ const r=fight(bot,spin,()=>.5,true)
+ assert.equal(r.frames[0][0].signals[23],true)
+ assert.ok(r.frames[0][0].energy<=2/18)
+ assert.ok(Math.abs(r.stats[0].used-r.stats[0].received-2)<1e-7)
+ const empty=fight({...bot,arrival:0},spin,()=>.5,true)
+ assert.equal(empty.winner,1)
+ assert.equal(empty.elapsed,0)
+ assert.equal(empty.stats[1].used,0)
+ assert.equal(fight({...bot,arrival:0},{...spin,arrival:0},()=>.5).winner,null)
+})

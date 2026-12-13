@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {probe,randomCircuit,variant} from './cognition.js'
-import {inputs,makeCircuit,ops} from './logic.js'
+import {probe,randomCircuit,variant,driftSpareGate} from './cognition.js'
+import {inputs,makeCircuit,ops,tickCircuit} from './logic.js'
 test('identical inputs with opposite histories require retained direction',()=>{
  const g=makeCircuit()
  const basic=probe(g)
@@ -67,4 +67,25 @@ test('wire insertion recruits a spare gate and preserves an implicit MUX branch'
  assert.deepEqual(child[0],{op:'AND',a:2,b:0})
  assert.deepEqual(child[15],{op:'MUX',a:1,b:9,c:2})
  assert.deepEqual(child[14],parent[14])
+})
+
+test('neutral drift edits a disconnected gate without changing either output',()=>{
+ const parent=Array.from({length:16},()=>({op:'BUF',a:0,b:0}))
+ parent[0]={op:'NOT',a:1,b:0}
+ const child=structuredClone(parent)
+ let draws=0
+ driftSpareGate(child,()=>{draws++;return 0})
+ assert.notDeepEqual(child[0],parent[0])
+ assert.deepEqual(child.slice(1),parent.slice(1))
+ for(let mask=0;mask<256;mask++){
+  const sensors=Array.from({length:8},(_,i)=>Boolean(mask&(1<<i)))
+  const before=[],after=[]
+  for(let tick=0;tick<4;tick++){
+   const sample=[...sensors,true]
+   const a=tickCircuit(parent,sample,before)
+   const b=tickCircuit(child,sample,after)
+   assert.deepEqual(b.slice(23,25),a.slice(23,25))
+  }
+ }
+ assert.ok(draws>=2)
 })

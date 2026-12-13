@@ -16,7 +16,10 @@ export function extract(bot,part){
 }
 export function apply(bot,{part,value}){
  if(traits.includes(part))bot[part]=value
- else for(const [i,g] of value)bot.gates[i]={...g}
+ else for(const [i,g] of value){
+  if(bot.registers!=null&&bot.gates[i].op!==g.op)bot.registers&=~(1<<i)
+  bot.gates[i]={...g}
+ }
  return bot
 }
 export function archive(vault,entry,stats){
@@ -27,7 +30,7 @@ export function archive(vault,entry,stats){
  if(i>=0)vault.splice(i,1)
  vault.unshift({...entry,bin})
 }
-export function harvest(winner,loser,t,vault,score){
+export function harvest(winner,loser,t,vault,score,ranked=[]){
  if(t.damage>=.65)return
  const options=parts.filter(k=>JSON.stringify(extract(winner,k))!==JSON.stringify(extract(loser,k)))
  if(!options.length)return
@@ -39,7 +42,9 @@ export function harvest(winner,loser,t,vault,score){
   if(gain<=0)continue
   const entry={from:loser.id,part,value:extract(loser,part),gain}
   archive(vault,entry,t)
+  ranked.push(entry)
   if(!best||gain>best.gain)best=entry
  }
+ ranked.sort((a,b)=>b.gain-a.gain)
  return best
 }

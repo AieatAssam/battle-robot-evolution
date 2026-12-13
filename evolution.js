@@ -3,7 +3,7 @@ import {planRoam} from './roaming.js'
 import {remember,selectSibling,fixedPolicy,packageCount} from './league.js'
 import {debut,sampleArchive,validEvidence} from './evidence.js'
 import {makeCircuit,mutateCircuit,ops} from './logic.js'
-import {probe,randomCircuit} from './cognition.js'
+import {probe,randomCircuit,driftSpareGate} from './cognition.js'
 import {fight} from './sim.js'
 import {traits,parts,harvest,apply,cone} from './harvest.js'
 export const names=['Kite','Lynx','Pike','Rook','Volt','Moth','Ibex','Wasp']
@@ -57,7 +57,7 @@ export function valid(s){
  const patch=v=>uint(v.from)&&parts.includes(v.part)&&(traits.includes(v.part)?
   trait(v.part,v.value):
   Array.isArray(v.value)&&v.value.length>0&&v.value.length<=16&&v.value.every(([i,g])=>uint(i)&&i<16&&gate(g,i))&&new Set(v.value.map(([i])=>i)).size===v.value.length)
- const robot=b=>uint(b.id)&&uint(b.family)&&b.family<8&&traits.every(k=>trait(k,b[k]))&&b.gates.length===16&&b.gates.every(gate)
+ const robot=b=>(b.registers===undefined||uint(b.registers)&&b.registers<=65535)&&(b.arrival===undefined||Number.isFinite(b.arrival)&&b.arrival>=0&&b.arrival<=18)&&uint(b.id)&&uint(b.family)&&b.family<8&&traits.every(k=>trait(k,b[k]))&&b.gates.length===16&&b.gates.every(gate)
  const event=e=>{
   const d=e.detail
   return typeof e.id==='string'&&uint(e.island)&&uint(e.round)&&e.parents.length===2&&e.parents.every(uint)&&
@@ -65,7 +65,10 @@ export function valid(s){
    d.m.length===2&&d.m.every(m=>uint(m.cost)&&Number.isFinite(m.logic))&&
    (d.w===null||robot(d.offspring)&&/^[WDL]{6}$/.test(d.record))
  }
- try{return (s.events===undefined||Array.isArray(s.events)&&s.events.length<=256&&s.events.every(event))&&s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=s.pools.length*8))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=parts.length*9&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&[4,8].includes(s.pools.length)&&s.pools.every(p=>p.length===8&&p.every(b=>(!b.home||[b.home.x,b.home.y,b.home.angle].every(Number.isFinite))&&(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&robot(b)&&uint(b.wins)&&Number.isFinite(b.score)))}catch{return false}
+ const sample=x=>uint(x.round)&&uint(x.pivots)&&Array.isArray(x.leaders)&&x.leaders.length===s.pools.length&&x.leaders.every(b=>
+  ['id','wins','depth','connected','channels'].every(k=>uint(b[k]))&&
+  ['capacity','power','gear','wheels','causal','distance'].every(k=>Number.isFinite(b[k]))&&trait('gear',b.gear)&&trait('wheels',b.wheels))
+ try{return (s.samples===undefined||Array.isArray(s.samples)&&s.samples.length<=60&&s.samples.every(sample))&&(s.events===undefined||Array.isArray(s.events)&&s.events.length<=256&&s.events.every(event))&&s.version===2&&(s.randomWiring===undefined||typeof s.randomWiring==="boolean")&&(s.hall===undefined||Array.isArray(s.hall)&&s.hall.length<=16&&s.hall.every(h=>uint(h.round)&&uint(h.id)&&Array.isArray(h.gates)&&h.gates.length===16&&h.gates.every(gate)))&&validEvidence(s,uint)&&(s.recallHistory===undefined||Array.isArray(s.recallHistory)&&s.recallHistory.length<=60&&s.recallHistory.every(n=>uint(n)&&n<=s.pools.length*8))&&uint(s.transfers)&&uint(s.tested)&&uint(s.won)&&s.won<=s.tested&&s.tested<=s.transfers&&[s.seed,s.origin,s.next,s.round].every(uint)&&s.history.length<=60&&s.history.every(Number.isFinite)&&s.vault.length<=parts.length*9&&s.vault.every(v=>patch(v)&&Number.isFinite(v.gain)&&v.gain>0&&typeof v.bin==='string')&&[4,8].includes(s.pools.length)&&s.pools.every(p=>p.length===8&&p.every(b=>(!b.home||[b.home.x,b.home.y,b.home.angle].every(Number.isFinite))&&(b.controlCopy===undefined||b.wins===0&&b.inherited===true&&patch(b.controlCopy))&&robot(b)&&uint(b.wins)&&Number.isFinite(b.score)))}catch{return false}
 }
 export function metrics(b,t){
  const live=cone(b.gates,14,cone(b.gates,15))
@@ -94,6 +97,8 @@ export function planRound(s){
   const p=tour.pairs[island].flat().map(id=>{
    const bot=structuredClone(pool.find(b=>b.id===id))
    bot.home=tour.positions[id]
+   bot.arrival=tour.remaining[id]
+   bot.registers=tour.registers[id]
    return bot
   })
   return {s:local,current,island,p,encounters:tour.encounters[island]}
@@ -138,17 +143,26 @@ export function solveIsland({s,current,island,p,encounters}){
     const result=fight(...pair,random({seed}))
     return survival(result,j)
    }
-   const donor=harvest(a,l,t,s.vault,bot=>trial(1-w,bot))
-   const candidate=donor??(s.vault.length&&rng()<.10?sampleArchive(s,pick,rng):null)
+   const offers=[]
+   const donor=harvest(a,l,t,s.vault,bot=>trial(1-w,bot),offers)
+   if(!donor&&s.vault.length&&rng()<.10)offers.push(sampleArchive(s,pick,rng))
    let graft
-   if(candidate){
+   // A strong donor module may be incompatible. Try the next two before
+   // discarding all of this rival's evidence. The vault still saves every hit.
+   for(const candidate of offers.slice(0,3)){
     const hybrid=apply(structuredClone(a),candidate)
+    if(JSON.stringify(hybrid)===JSON.stringify(a))continue
     const delta=trial(w,hybrid)-survival(outcome,w)
-    if((donor?delta>=0:delta>0)&&JSON.stringify(hybrid)!==JSON.stringify(a)){
+    if(donor?delta>=0:delta>0){
      graft={...candidate,delta}
+     break
     }
    }
    const child=structuredClone(a)
+   // Drift before grafting so the matched control shares the same spare wiring.
+   if(rng()<.35)driftSpareGate(child.gates,rng)
+   delete child.registers
+   delete child.arrival
    child.home={...l.home,angle:a.home.angle+Math.PI/2}
    child.id=s.next++;child.wins=child.score=0
 

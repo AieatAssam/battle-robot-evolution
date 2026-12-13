@@ -1,0 +1,15 @@
+{"revision":"baseline","seed":29,"trials":32,"intact":31,"reset":21,"helped":10,"hurt":0}
+{"revision":"baseline","seed":91,"trials":32,"intact":26,"reset":21,"helped":5,"hurt":0}
+{"revision":"baseline","seed":337,"trials":32,"intact":22,"reset":16,"helped":6,"hurt":0}
+{"revision":"iter1","seed":29,"trials":32,"intact":31,"reset":15,"helped":17,"hurt":1}
+{"revision":"iter1","seed":91,"trials":32,"intact":19,"reset":18,"helped":1,"hurt":0}
+{"revision":"iter1","seed":337,"trials":32,"intact":28,"reset":22,"helped":6,"hurt":0}
+{"revision":"iter2","seed":29,"trials":32,"intact":27,"reset":19,"helped":9,"hurt":1}
+{"revision":"iter2","seed":91,"trials":32,"intact":22,"reset":16,"helped":6,"hurt":0}
+{"revision":"iter2","seed":337,"trials":32,"intact":18,"reset":18,"helped":0,"hurt":0}
+{"revision":"iter3","seed":29,"trials":32,"intact":32,"reset":21,"helped":11,"hurt":0}
+{"revision":"iter3","seed":91,"trials":32,"intact":31,"reset":29,"helped":2,"hurt":0}
+{"revision":"iter3","seed":337,"trials":32,"intact":23,"reset":25,"helped":0,"hurt":2}
+{"revision":"iter4","seed":29,"trials":32,"intact":32,"reset":24,"helped":8,"hurt":0}
+{"revision":"iter4","seed":91,"trials":32,"intact":27,"reset":30,"helped":2,"hurt":5}
+{"revision":"iter4","seed":337,"trials":32,"intact":32,"reset":29,"helped":3,"hurt":0}

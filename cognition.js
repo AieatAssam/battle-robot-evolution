@@ -40,6 +40,17 @@ function randomGate(i,rng){
  return gate
 }
 
+// Let unused hardware accumulate changes while keeping both motor cones
+// byte-for-byte intact. A later duplication or wire insertion can recruit it.
+export function driftSpareGate(gates,rng=Math.random){
+ const live=cone(gates,14,cone(gates,15))
+ const spare=gates.map((_,i)=>i).filter(i=>!live.has(i))
+ if(!spare.length)return gates
+ const i=spare[pick(rng,spare.length)]
+ gates[i]=randomGate(i,rng)
+ return gates
+}
+
 export function randomCircuit(rng=Math.random){
  return Array.from({length:gateCount},(_,i)=>randomGate(i,rng))
 }

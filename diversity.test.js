@@ -37,8 +37,8 @@ test('a brood keeps the parent and returns distinct deterministic alternatives',
  const keys=Array.from({length:12},()=>behavioralKey(variant(parent,rng)))
  const distance=(a,b)=>[...a].filter((value,i)=>value!==b[i]).length
  assert.equal(distance(firstKey,parentKey),Math.max(...keys.map(key=>distance(key,parentKey))))
- const separation=key=>Math.min(distance(key,parentKey),distance(key,firstKey))
- assert.equal(separation(secondKey),Math.max(...keys.map(separation)))
+ const alternatives=keys.filter(k=>k!==parentKey&&k!==firstKey)
+ assert.equal(distance(secondKey,parentKey),Math.min(...alternatives.map(k=>distance(k,parentKey))))
  assert.deepEqual(parent,before)
 })
 

@@ -7,7 +7,9 @@ test('all beneficial traits survive a loss, harmful ones do not',()=>{
  const [a,b]=start(42).pools[0]
  Object.assign(b,structuredClone(a),{id:2,mass:1.5,power:.5,capacity:1.5})
  const vault=[]
- const best=harvest(a,b,stats,vault,x=>x.mass+x.power+20*x.capacity)
+ const ranked=[]
+ const best=harvest(a,b,stats,vault,x=>x.mass+x.power+20*x.capacity,ranked)
+ assert.deepEqual(ranked.map(x=>x.part),['capacity','mass'])
  assert.equal(best.part,'capacity')
  assert.deepEqual(vault.map(v=>v.part),['capacity','mass'])
  assert.equal(harvest(a,b,{...stats,damage:.9},vault,()=>assert.fail()),undefined)

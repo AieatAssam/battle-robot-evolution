@@ -73,18 +73,12 @@ export function diverseBrood(parentGates,rng=Math.random){
  const brood=[parentGates]
  if(!candidates.length)return brood
 
- // Pick the furthest response from the parent, then maximize distance to
- // the closer of the two already selected responses.
+ // Keep both a distant innovation and a small departure. Large Hamming
+ // distances alone exclude single-context edits to an established policy.
  const first=candidates.reduce((best,candidate)=>candidate.distance>best.distance?candidate:best)
  brood.push(first.gates)
- let second,bestDistance=0
- for(const candidate of candidates){
-  const separation=Math.min(candidate.distance,distance(candidate.key,first.key))
-  if(separation<=bestDistance)continue
-  second=candidate
-  bestDistance=separation
- }
- if(second)brood.push(second.gates)
+ const others=candidates.filter(c=>c!==first)
+ if(others.length)brood.push(others.reduce((a,b)=>a.distance<=b.distance?a:b).gates)
  return brood
 }
 

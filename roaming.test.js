@@ -36,7 +36,13 @@ test('contact begins where continuous paths first meet the encounter radius',()=
     b.home = {x:(180+i*40)/1400,y:.25,angle:i*Math.PI}
     b.gates = makeCircuit().map(()=>({op:'BUF',a:8}))
   }
-  const [encounter] = planRoam(robots,7).encounters[0]
+  const full=planRoam(robots,1447)
+ const [encounter]=full.encounters[0]
+ const partial=planRoam(robots,7)
+ assert.ok(full.sites[0].allocation>12)
+ assert.ok(partial.sites[0].allocation<12)
+ assert.ok(partial.encounters[0][0].firstContact>21&&partial.encounters[0][0].firstContact<22)
+ assert.ok(partial.remaining[0]<full.remaining[0])
   assert.equal(encounter.contact,true)
   assert.ok(encounter.firstContact>20 && encounter.firstContact<21)
   assert.ok(encounter.distance<1e-8)

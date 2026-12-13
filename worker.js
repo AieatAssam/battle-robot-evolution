@@ -1,3 +1,4 @@
+import {sampleLeaders} from './diagnostics.js'
 import {historyDependent,behavioralKey} from './diversity.js'
 import {fixedPolicy} from './league.js'
 import {probe} from './cognition.js'
@@ -52,6 +53,11 @@ self.onmessage=async({data})=>{
  postMessage({tour,robots:state.pools.flat()})
  const results=await compute(jobs)
  finishRound(state,seed,results)
+ if(state.round===1||state.round%4===0){
+  state.samples??=[]
+  state.samples.push(sampleLeaders(state,tour))
+  if(state.samples.length>60)state.samples.shift()
+ }
  const bots=state.pools.flat()
  const keys=bots.map(b=>behavioralKey(b.gates))
  const diversity={distinct:new Set(keys).size,constant:keys.filter(k=>constants.has(k)).length}

@@ -18,7 +18,11 @@ Groups of eight evolve in parallel where workers are available. Winners survive,
 
 ## Woodland and genealogy
 
-Each group has its own charging site and geographic range. Circuits steer a simplified differential drive for eight simulated seconds. The first close approaches form pairs, then remaining robots pair by closest path distance. This guarantees four encounters per group. A closest approach can be distant. Opening the replay shows whether paths crossed the proximity threshold. Scenery has no collider. Each encounter runs in a separate Rapier world with fresh battery and circuit state. Roaming controls matchmaking, with energy use local to the roaming phase.
+Each group has its own charging site and geographic range. Circuits steer a simplified differential drive for eight simulated seconds. The first close approaches form pairs, then remaining robots pair by closest path distance. This guarantees four encounters per group. A closest approach can be distant. Opening the replay shows whether paths crossed the proximity threshold. Scenery has no collider. Each range provides 8–14 energy units per robot at the beginning of a round, capped by battery capacity. During roaming blocked wheels lose free-running speed and turning dissipates energy through contact friction. The encounter starts with the remaining charge and stored register bits. The Rapier world resets pose, motion, sensor filters and temperature. The next round begins a new recharge cycle.
+
+Use **Max + background** to continue requesting rounds while the tab is hidden. Browsers can throttle or suspend tabs. **Front-runners and movement** reports the longest surviving robots and measured pivot counts after round one and every fourth round. The last 60 samples persist in checkpoints. These probes do not modify selection. See the [four-iteration study](experiments/selection.md) for movement, mechanical convergence and memory controls.
+
+Each brood compares the original controller, a large behavioural change and a smaller change when available. A spare, disconnected gate may drift before the graft is applied. If the highest-ranked donor trait fails the survivor replay, up to two alternatives get a trial. All comparisons hold arrival energy fixed up to the substituted battery capacity. They estimate encounter effects only.
 
 Each genealogy row represents a round. Connections distinguish survivors, offspring and donated traits. The latest 256 encounters retain their parent circuits, seeds, and outcomes in checkpoints, enough for 16 rounds at 32 robots or eight at 64. Replays run on demand. Opening one suspends new rounds. A round already in flight may finish.
 
@@ -32,7 +36,7 @@ In **New run**, choose a transmission, running gear and capacitor or let each fo
 
 PARITY3, AOI21 and OAI21 combine three inputs. D_ENABLE_CLEAR and T_CLEAR have synchronous clear priority. Inspect the raw and filtered sensor bits in a replay. The simulator integrates the sensor RC networks between samples, retaining voltage and Schmitt state. The bench reports nominal threshold times, NAND depth, peak data-pin fan-out and an illustrative propagation delay. The 15 ns per NAND assumption excludes register and wiring delays. Gate evaluation uses settled logic. No transistor, metastability or switching transient simulation is implied.
 
-Run `node component-study.mjs` for the [six-round study](experiments/components.jsonl). With seed 29 all nine choices remained represented. The number of connected D_ENABLE_CLEAR and T_CLEAR gates rose from nine to nineteen across 32 robots. None passed directional recall. A connected gate count alone cannot establish that memory helped.
+At revision 7102875 run `node component-study.mjs` for the [six-round study](experiments/components.jsonl). With seed 29 all nine choices remained represented. The number of connected D_ENABLE_CLEAR and T_CLEAR gates rose from nine to nineteen across 32 robots. None passed directional recall. A connected gate count alone cannot establish that memory helped.
 
 ## Survival rules
 

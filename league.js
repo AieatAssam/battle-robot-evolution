@@ -71,8 +71,10 @@ export function selectSibling(child,graft,rivals,rng,play){
   const trials=[],winsToVerify=[]
   const trialCount=rivals.length*2
   for(let j=0;j<rivals.length;j++){
-   const other={...b,gates:rivals[j]}
-   for(const [side,left,right] of [[0,b,other],[1,other,b]]){
+   // Match a spread of starting reserves. Both chassis get the same energy.
+   const condition={...b,arrival:Math.min(b.capacity*12,8+6*seeds[j]/4294967296)}
+   const other={...condition,gates:rivals[j]}
+   for(const [side,left,right] of [[0,condition,other],[1,other,condition]]){
     const run=options=>play(left,right,seeds[j],options)
     const result=run()
     trials.push(result)
